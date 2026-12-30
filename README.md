@@ -11,7 +11,14 @@
 
 ### Operator and through-running example
 
-This independent AGPL fork of [hjun1052/skyline-map](https://github.com/hjun1052/skyline-map) adds operator-specific tariffs, named physical lines and through-running sections. It is distributed as source and is not deployed at skylinemap.app; the links and badge above refer to the upstream project. In a locally running copy of this fork, choose **Try the sample city** to open Chikose, a large user-built demonstration city (internally exported as Sendai). The included operator assignments, physical track definitions and Japanese-yen tariffs are the city creator’s in-game configuration, not real-world tariffs. They can be edited in City pricing. The five demo operator marks are verified Wikimedia Commons images; [sources, licensing and non-affiliation notice](docs/chikose-logo-sources.md). The map export contains geometry and names only, not the game save, workshop assets, or third-party departure-board artwork. This large city may require more browser memory than Seorang, the existing CI fixture.
+This independent AGPL derivative of [hjun1052/skyline-map](https://github.com/hjun1052/skyline-map) adds operator-specific tariffs, named physical lines and through-running sections. It is distributed as source and is not deployed at skylinemap.app; the links and badge above refer to the upstream project. In a locally running copy of this fork, choose **Try the sample city** to open Chikose, a large user-built demonstration city (internally exported as Sendai). The included operator assignments, physical track definitions and Japanese-yen tariffs are the city creator’s in-game configuration, not real-world tariffs. They can be edited in City pricing. The five demo operator marks are verified Wikimedia Commons images; [sources, licensing and non-affiliation notice](docs/chikose-logo-sources.md). The map export contains geometry and names only, not the game save, workshop assets, or third-party departure-board artwork. This large city may require more browser memory than Seorang, the existing CI fixture.
+
+### Additional development features
+
+- Multi-path physical lines, including separate directional tracks and passing loops.
+- Import validation and estimated reconstruction of malformed rail paths.
+- Support for expanded CitizenUnit saves and optional local-only CRP extraction to lazy simulation caches. To extract locally, run `node --import tsx tools/crp-local-extract.ts MAP.cslmap.gz SAVE.crp OUTPUT_DIR`; set the output directory to `~/Library/Caches/skyline-map-local` for local Vite use. Do not upload raw saves or cache sidecars.
+- Uses the existing text departure view; copied third-party display templates are not included.
 
 ## What it does
 
@@ -49,8 +56,8 @@ Everything runs in the browser. Map and save files are read on the visitor's own
 You need Node.js 20.19+ or 22.12+ (CI uses Node 24).
 
 ```bash
-git clone --branch feature/operator-lines-and-fares-public https://github.com/ZeroIvy19408175/skyline-map.git
-cd skyline-map
+git clone https://github.com/ZeroIvy19408175/skyline-map-transit.git
+cd skyline-map-transit
 npm ci
 npm run dev
 ```
