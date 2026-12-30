@@ -1,0 +1,14 @@
+node_modules
+dist
+.DS_Store
+.wrangler
+.schem
+marketing/
+.env
+.env.*
+.dev.vars
+*.crp
+*.cslmap
+
+# local-only test files (tools/vellum-sim-check.ts)
+tools/fixtures/local/

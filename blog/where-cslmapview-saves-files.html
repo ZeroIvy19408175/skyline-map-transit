@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Where CSLMapView saves your .cslmap files (Windows, macOS, Linux)</title>
+  <meta name="description" content="The folder CSLMapView exports to on Windows, macOS and Linux, how the files are named, and the fastest way to open that folder from a file picker." />
+  <link rel="canonical" href="https://skylinemap.app/blog/where-cslmapview-saves-files" />
+  <meta name="theme-color" content="#1a73e8" />
+  <meta name="color-scheme" content="light" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="alternate" type="application/rss+xml" title="Skyline Map blog" href="/blog/feed.xml" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Skyline Map" />
+  <meta property="og:title" content="Where CSLMapView saves your .cslmap files (Windows, macOS, Linux)" />
+  <meta property="og:description" content="The folder CSLMapView exports to on Windows, macOS and Linux, how the files are named, and the fastest way to open that folder from a file picker." />
+  <meta property="og:url" content="https://skylinemap.app/blog/where-cslmapview-saves-files" />
+  <meta property="og:image" content="https://skylinemap.app/showcase/e-welcome-1360.webp" />
+  <meta property="og:locale" content="en_US" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Where CSLMapView saves your .cslmap files (Windows, macOS, Linux)" />
+  <meta name="twitter:description" content="The folder CSLMapView exports to on Windows, macOS and Linux, how the files are named, and the fastest way to open that folder from a file picker." />
+  <meta name="twitter:image" content="https://skylinemap.app/showcase/e-welcome-1360.webp" />
+  <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "BlogPosting", "@id": "https://skylinemap.app/blog/where-cslmapview-saves-files#post", "mainEntityOfPage": "https://skylinemap.app/blog/where-cslmapview-saves-files", "headline": "Where CSLMapView saves your .cslmap files (Windows, macOS, Linux)", "description": "The folder CSLMapView exports to on Windows, macOS and Linux, how the files are named, and the fastest way to open that folder from a file picker.", "image": "https://skylinemap.app/showcase/e-welcome-1360.webp", "datePublished": "2026-11-09", "dateModified": "2026-12-26", "inLanguage": "en", "author": {"@type": "Organization", "name": "Skyline Map", "url": "https://skylinemap.app/", "logo": {"@type": "ImageObject", "url": "https://skylinemap.app/icon-512.png"}}, "publisher": {"@type": "Organization", "name": "Skyline Map", "url": "https://skylinemap.app/", "logo": {"@type": "ImageObject", "url": "https://skylinemap.app/icon-512.png"}}, "about": {"@type": "VideoGame", "name": "Cities: Skylines"}, "isPartOf": {"@type": "Blog", "@id": "https://skylinemap.app/blog/#blog", "name": "Skyline Map blog", "url": "https://skylinemap.app/blog/"}}, {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Skyline Map", "item": "https://skylinemap.app/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://skylinemap.app/blog/"}, {"@type": "ListItem", "position": 3, "name": "Where CSLMapView saves your files", "item": "https://skylinemap.app/blog/where-cslmapview-saves-files"}]}]</script>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/showcase/showcase.css" />
+  <link rel="stylesheet" href="/src/blog/blog.css" />
+  <script type="module" src="/src/consent.ts"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top blog-top">
+    <div class="top-in">
+      <a class="mark" href="/"><span class="mark-pin" aria-hidden="true"></span>Skyline Map</a>
+      <nav aria-label="Site"><a href="/blog/">Blog</a><a href="/showcase">Tour</a></nav>
+      <a class="btn btn-primary btn-sm" href="/">Open your export</a>
+    </div>
+  </header>
+
+  <main id="main" class="container post">
+    <article>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog/">Blog</a> / Where CSLMapView saves your files</nav>
+      <h1>Where CSLMapView saves your .cslmap files (Windows, macOS, Linux)</h1>
+      <p class="lead">CSLMapView writes each export into a folder inside the Cities: Skylines install, which is a few levels deep on every system. Here is where to look and how to get there in a couple of keystrokes.</p>
+      <p class="meta"><time datetime="2026-11-09">November 9, 2026</time>, updated <time datetime="2026-12-26">December 26, 2026</time></p>
+      <div class="answer"><h2>Quick answer</h2><p>Look in the CSLMapView folder inside the game: steamapps/common/Cities_Skylines/CSLMapView. The quickest way there is Steam: right-click Cities: Skylines, choose Manage, then Browse local files.</p></div>
+      <div class="prose">
+        <h2>The folder</h2>
+        <p>The mod saves exports to a folder named <code>CSLMapView</code> in the game's install folder, <code>steamapps/common/Cities_Skylines</code>. With Steam's default library:</p>
+        <div class="table-wrap"><table>
+          <thead><tr><th>System</th><th>Folder</th></tr></thead>
+          <tbody>
+            <tr><td>Windows</td><td><code>C:\Program Files (x86)\Steam\steamapps\common\Cities_Skylines\CSLMapView</code></td></tr>
+            <tr><td>macOS</td><td><code>~/Library/Application Support/Steam/steamapps/common/Cities_Skylines/CSLMapView</code></td></tr>
+            <tr><td>Linux</td><td><code>~/.local/share/Steam/steamapps/common/Cities_Skylines/CSLMapView</code></td></tr>
+          </tbody>
+        </table></div>
+        <p>On macOS, <code>~/Library</code> is hidden in Finder by default, which is why the file can seem to be missing.</p>
+
+        <h2>If your Steam library is somewhere else</h2>
+        <p>If you installed the game to another drive or library folder, let Steam find it for you:</p>
+        <ol>
+          <li>In Steam, right-click <b>Cities: Skylines</b> in your library.</li>
+          <li>Choose <b>Manage</b>, then <b>Browse local files</b>.</li>
+          <li>Open the <code>CSLMapView</code> folder.</li>
+        </ol>
+        <p>The mod can also be pointed at a different output folder in its settings. If you or a friend changed that, the files are wherever it was set to.</p>
+
+        <h2>What the files are called</h2>
+        <p>Each export is named after your city. With the mod's timestamp setting on, the date and time are added, so exports never overwrite each other:</p>
+        <ul>
+          <li><code>Sarrant.cslmap</code>, without timestamps</li>
+          <li><code>Sarrant-20261107-234707.cslmap</code>, exported on 7 November 2026 at 23:47:07</li>
+          <li><code>Sarrant-20261107-234707.cslmap.gz</code>, the same with compression on</li>
+        </ul>
+        <p>The compressed <code>.gz</code> files are much smaller. <a target="_blank" rel="noopener" href="/">Skyline Map</a> opens both kinds, so there is no need to unzip them. With timestamps, sort the folder by date to find your newest one.</p>
+        <p>The same folder holds the mod's Windows viewer, CSLMapView.exe, and its language folders. You can ignore those.</p>
+
+        <h2>Jump to the folder from a file picker</h2>
+        <p>You don't have to click through all those folders. Copy the path above, open the file picker (in Skyline Map, click <b>+ Open</b>, then <b>Choose a .cslmap file</b>), then:</p>
+        <ul>
+          <li><b>macOS:</b> press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>G</kbd>, paste with <kbd>⌘</kbd><kbd>V</kbd> and press <kbd>Return</kbd>.</li>
+          <li><b>Windows:</b> press <kbd>Alt</kbd><kbd>D</kbd> to reach the address bar, paste with <kbd>Ctrl</kbd><kbd>V</kbd> and press <kbd>Enter</kbd>.</li>
+          <li><b>Linux</b> (GTK file chooser): press <kbd>Ctrl</kbd><kbd>L</kbd>, paste and press <kbd>Enter</kbd>.</li>
+        </ul>
+        <figure class="frame">
+          <img data-shot="e-welcome" data-sizes="(min-width: 50rem) 560px, 100vw" alt="The Skyline Map start page: a search field, + Open, your cities and the gallery" />
+          <figcaption>On the start page, How to get your file shows the folder for your system, with a copy button.</figcaption>
+        </figure>
+
+        <h2>No file in the folder?</h2>
+        <ul>
+          <li><b>Check the mod is enabled</b> in Content Manager, then export again from the mod's options with a city loaded.</li>
+          <li><b>Check the output folder setting</b> in the mod's settings.</li>
+          <li><b>Look at the log.</b> The mod writes <code>CSLMapViewMod.log</code> in the <code>Cities_Skylines</code> folder, one level up, which usually says what went wrong.</li>
+        </ul>
+        <p>Once you have the file, <a target="_blank" rel="noopener" href="/blog/cities-skylines-city-map">here is what to do with it</a>.</p>
+      </div>
+    </article>
+    <aside class="cta" aria-labelledby="cta-h">
+      <h2 id="cta-h">Open your city as a map.</h2>
+      <p>Free, in your browser. Your file is read on your computer. Nothing is uploaded unless you share your city.</p>
+      <a class="btn btn-primary" href="/" target="_blank" rel="noopener">Open your export</a>
+    </aside>
+    <aside class="related" aria-labelledby="rel-h">
+      <h2 id="rel-h">More guides</h2>
+      <ul class="related-list">
+        <li><a class="card" href="/blog/cities-skylines-travel-time-map">
+          <img data-shot="d-reach-drive" data-sizes="(min-width: 50rem) 360px, 100vw" alt="" />
+          <div class="card-body"><h3>How far can you get in 30 minutes? Travel-time maps for your Cities: Skylines city</h3><p>Shade everywhere you can reach from one spot in your Cities: Skylines city within 15 to 60 minutes, by car, transit, walking or bike. Find gaps in your transit network and plan the next line.</p></div>
+        </a></li><li><a class="card" href="/blog/cities-skylines-time-lapse">
+          <img data-shot="d-lapse-late" data-sizes="(min-width: 50rem) 360px, 100vw" alt="" />
+          <div class="card-body"><h3>Make a time-lapse of your Cities: Skylines city from old saves</h3><p>Turn the CSLMapView exports you already have into a time-lapse of your Cities: Skylines city: drag a slider or press Play to watch roads, buildings and transit lines appear.</p></div>
+        </a></li>
+      </ul>
+    </aside>
+  </main>
+  <footer class="foot">
+    <div class="container foot-in">
+      <a class="mark" href="/"><span class="mark-pin" aria-hidden="true"></span>Skyline Map</a>
+      <p>A free map viewer for Cities: Skylines CSLMapView exports. Screenshots are the live app; place names in them are shown in English.</p>
+      <nav aria-label="Footer"><a href="/">Open the app</a><a href="/blog/">Blog</a><a href="/showcase">Tour</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/hjun1052/skyline-map">GitHub</a></nav>
+    </div>
+  </footer>
+</body>
+</html>

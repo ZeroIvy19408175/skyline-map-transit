@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>How to turn your Cities: Skylines city into an interactive map</title>
+  <meta name="description" content="Export your Cities: Skylines city with the CSLMapView mod and open it as a detailed, interactive map in your browser, on Windows, Mac or Linux. Step by step." />
+  <link rel="canonical" href="https://skylinemap.app/blog/cities-skylines-city-map" />
+  <link rel="alternate" hreflang="en" href="https://skylinemap.app/blog/cities-skylines-city-map" />
+  <link rel="alternate" hreflang="ko" href="https://skylinemap.app/blog/cities-skylines-city-map-ko" />
+  <link rel="alternate" hreflang="ru" href="https://skylinemap.app/blog/cities-skylines-city-map-ru" />
+  <link rel="alternate" hreflang="x-default" href="https://skylinemap.app/blog/cities-skylines-city-map" />
+  <meta name="theme-color" content="#1a73e8" />
+  <meta name="color-scheme" content="light" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="alternate" type="application/rss+xml" title="Skyline Map blog" href="/blog/feed.xml" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Skyline Map" />
+  <meta property="og:title" content="How to turn your Cities: Skylines city into an interactive map" />
+  <meta property="og:description" content="Export your Cities: Skylines city with the CSLMapView mod and open it as a detailed, interactive map in your browser, on Windows, Mac or Linux. Step by step." />
+  <meta property="og:url" content="https://skylinemap.app/blog/cities-skylines-city-map" />
+  <meta property="og:image" content="https://skylinemap.app/showcase/d-hero-2400.webp" />
+  <meta property="og:locale" content="en_US" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="How to turn your Cities: Skylines city into an interactive map" />
+  <meta name="twitter:description" content="Export your Cities: Skylines city with the CSLMapView mod and open it as a detailed, interactive map in your browser, on Windows, Mac or Linux. Step by step." />
+  <meta name="twitter:image" content="https://skylinemap.app/showcase/d-hero-2400.webp" />
+  <script type="application/ld+json">[{"@context": "https://schema.org", "@type": "BlogPosting", "@id": "https://skylinemap.app/blog/cities-skylines-city-map#post", "mainEntityOfPage": "https://skylinemap.app/blog/cities-skylines-city-map", "headline": "How to turn your Cities: Skylines city into an interactive map", "description": "Export your Cities: Skylines city with the CSLMapView mod and open it as a detailed, interactive map in your browser, on Windows, Mac or Linux. Step by step.", "image": "https://skylinemap.app/showcase/d-hero-2400.webp", "datePublished": "2026-11-09", "dateModified": "2026-12-26", "inLanguage": "en", "author": {"@type": "Organization", "name": "Skyline Map", "url": "https://skylinemap.app/", "logo": {"@type": "ImageObject", "url": "https://skylinemap.app/icon-512.png"}}, "publisher": {"@type": "Organization", "name": "Skyline Map", "url": "https://skylinemap.app/", "logo": {"@type": "ImageObject", "url": "https://skylinemap.app/icon-512.png"}}, "about": {"@type": "VideoGame", "name": "Cities: Skylines"}, "isPartOf": {"@type": "Blog", "@id": "https://skylinemap.app/blog/#blog", "name": "Skyline Map blog", "url": "https://skylinemap.app/blog/"}}, {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Skyline Map", "item": "https://skylinemap.app/"}, {"@type": "ListItem", "position": 2, "name": "Blog", "item": "https://skylinemap.app/blog/"}, {"@type": "ListItem", "position": 3, "name": "Turn your city into an interactive map", "item": "https://skylinemap.app/blog/cities-skylines-city-map"}]}]</script>
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/src/showcase/showcase.css" />
+  <link rel="stylesheet" href="/src/blog/blog.css" />
+  <script type="module" src="/src/consent.ts"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="top blog-top">
+    <div class="top-in">
+      <a class="mark" href="/"><span class="mark-pin" aria-hidden="true"></span>Skyline Map</a>
+      <nav aria-label="Site"><a href="/blog/">Blog</a><a href="/showcase">Tour</a></nav>
+      <a class="btn btn-primary btn-sm" href="/">Open your export</a>
+    </div>
+  </header>
+
+  <main id="main" class="container post">
+    <article>
+      <nav class="crumbs" aria-label="Breadcrumb"><a href="/blog/">Blog</a> / Turn your city into an interactive map</nav>
+      <h1>How to turn your Cities: Skylines city into an interactive map</h1>
+      <p class="lead">Cities: Skylines shows your city one camera angle at a time. With the CSLMapView mod and a browser you can see all of it as a proper map: every road, building and transit line, with directions and a transit diagram on top.</p>
+      <p class="meta"><time datetime="2026-11-09">November 9, 2026</time>, updated <time datetime="2026-12-26">December 26, 2026</time> / <a href="/blog/cities-skylines-city-map-ko" hreflang="ko" lang="ko">이 글을 한국어로 읽기</a> / <a href="/blog/cities-skylines-city-map-ru" hreflang="ru" lang="ru">Читать это руководство на русском</a></p>
+      <div class="answer"><h2>Quick answer</h2><p>Press Export in the CSLMapView mod, then drop the .cslmap file it writes on skylinemap.app. You get an interactive map with search, directions and a transit diagram, free, on Windows, Mac or Linux. Nothing is installed besides the mod, and nothing is uploaded unless you share the city.</p></div>
+      <div class="prose">
+        <p>This guide takes a city from your save game to a map you can pan, search and plan trips on. It takes about five minutes the first time, and seconds after that.</p>
+
+        <h2>What you need</h2>
+        <ul>
+          <li><b>Cities: Skylines</b> (the original game, not Cities: Skylines II).</li>
+          <li><b>The CSLMapView mod</b> by gansaku, from the <a target="_blank" rel="noopener" href="https://steamcommunity.com/sharedfiles/filedetails/?id=845665815">Steam Workshop</a>. It writes your city to a <code>.cslmap</code> file.</li>
+          <li><b>A browser with WebGL</b>, which is any current version of Chrome, Edge, Firefox or Safari.</li>
+        </ul>
+        <p>The mod ships with its own viewer, CSLMapView.exe, which draws a map image from the file. Its author lists it as 64-bit Windows only. <a target="_blank" rel="noopener" href="/">Skyline Map</a> reads the same file in a browser, so it also works on a Mac or Linux machine.</p>
+
+        <h2>Step 1: export the city in game</h2>
+        <ol>
+          <li>Subscribe to CSLMapView on the Workshop and enable it in Content Manager.</li>
+          <li>Load your city.</li>
+          <li>Open the mod's options and press <b>Export</b>. The mod also has an <b>Export and launch the viewer</b> button, which opens CSLMapView.exe afterwards on Windows. You don't need it for this.</li>
+        </ol>
+        <p>The mod can also export every time you save the game, if you turn that on in its settings. Then your newest file is always there when you want it.</p>
+
+        <h2>Step 2: find the file</h2>
+        <p>Exports go into a folder called <code>CSLMapView</code> inside the game's install folder. On a default Steam install that is:</p>
+        <ul>
+          <li>Windows: <code>C:\Program Files (x86)\Steam\steamapps\common\Cities_Skylines\CSLMapView</code></li>
+          <li>macOS: <code>~/Library/Application Support/Steam/steamapps/common/Cities_Skylines/CSLMapView</code></li>
+          <li>Linux: <code>~/.local/share/Steam/steamapps/common/Cities_Skylines/CSLMapView</code></li>
+        </ul>
+        <p>The file is named after your city, for example <code>Sarrant-20261107-234707.cslmap</code> when timestamps are on, or <code>.cslmap.gz</code> when compression is on. If your Steam library lives somewhere else, see <a target="_blank" rel="noopener" href="/blog/where-cslmapview-saves-files">where CSLMapView saves your files</a> for a quick way to get there.</p>
+
+        <h2>Step 3: open it in Skyline Map</h2>
+        <p>Go to <a target="_blank" rel="noopener" href="/">skylinemap.app</a> and drop the file anywhere on the page, or click <b>+ Open</b>, then <b>Choose a .cslmap file</b>, and pick it. <b>How to get your file</b> in the same menu shows the folder for your system with a button to copy the path, and the shortcut that jumps straight to it in the file picker.</p>
+        <figure class="frame">
+          <img data-shot="e-welcome" data-sizes="(min-width: 50rem) 560px, 100vw" alt="The Skyline Map start page: a search field, + Open, your cities and the gallery" />
+          <figcaption>The start page. Drop a .cslmap or .cslmap.gz file.</figcaption>
+        </figure>
+        <p class="note">The file is read inside your browser. It isn't uploaded unless you share the city yourself, so it works the same for a city you'd rather keep to yourself.</p>
+        <p>Large cities take a few seconds to build: the map draws roads, lots, buildings, water, forests and terrain from the raw data, then the transit network on top.</p>
+
+        <h2>What you can do with it</h2>
+        <h3>Read it like a real map</h3>
+        <p>Roads are drawn at their true width, with highways, arterials, local streets and paths each in their own style. Zoned lots are tinted by use, with buildings inside them, and every street name is placed along the whole street rather than repeated on each piece. Station and building labels use the names you gave them in game.</p>
+        <figure class="frame">
+          <img data-shot="d-street" data-sizes="(min-width: 50rem) 720px, 100vw" alt="Street-level view with buildings, lots, a roundabout with one-way arrows and named landmarks" />
+          <figcaption>Street level: lots, buildings, landmarks and one-way arrows.</figcaption>
+        </figure>
+        <h3>Tilt it, or switch styles</h3>
+        <p>Right-drag to rotate and tilt. Buildings rise in 3D when the camera tilts, and the game's heightmap gives you hillshading, optional 3D terrain and a Terrain style with contour lines. There is also a Night style.</p>
+        <figure class="frame">
+          <img data-shot="d-3d-buildings" data-sizes="(min-width: 50rem) 720px, 100vw" alt="Tilted 3D view of a city centre with extruded buildings, metro lines and a river" />
+          <figcaption>A city centre tilted, with 3D buildings.</figcaption>
+        </figure>
+        <h3>Plan trips</h3>
+        <p>Directions work for driving, transit, walking and cycling, on your city's own road network and transit lines. How that works is in <a target="_blank" rel="noopener" href="/blog/cities-skylines-route-planner">route planning in your city</a>.</p>
+        <h3>See the transit network as a diagram</h3>
+        <p>The Transit map button draws a metro-style diagram of your lines automatically. More in <a target="_blank" rel="noopener" href="/blog/cities-skylines-transit-map">making a transit map of your city</a>.</p>
+        <h3>See how far you can get</h3>
+        <p>Right-click any spot and the map shades everywhere you can reach in 15 to 60 minutes. See <a target="_blank" rel="noopener" href="/blog/cities-skylines-travel-time-map">travel-time maps</a>.</p>
+        <h3>Watch it grow</h3>
+        <p>Load older exports and drag a slider through your city's history. See <a target="_blank" rel="noopener" href="/blog/cities-skylines-time-lapse">making a time-lapse</a>.</p>
+        <h3>Look at it from above, or from the street</h3>
+        <p>With your save and your own game on the same computer, the map turns into <a target="_blank" rel="noopener" href="/blog/cities-skylines-satellite-view">satellite pictures of your city</a>, and <a target="_blank" rel="noopener" href="/blog/cities-skylines-street-view">street view</a> puts you on any road.</p>
+        <h3>See traffic and people</h3>
+        <p>Add the save (<code>.crp</code>) the export was made from under <b>City data</b>. The map then shows traffic, line ridership, land value, and who was on the move at the moment you saved.</p>
+        <h3>Share it</h3>
+        <p><b>Share</b> gives you a link that opens your city in any browser, without the game or an account. See <a target="_blank" rel="noopener" href="/blog/share-cities-skylines-city">sharing your city</a>.</p>
+        <h3>Measure and search</h3>
+        <p>The measure tool gives distance, area and an elevation profile. Search finds stations, roads and landmarks. You can also save the current view as a PNG.</p>
+
+        <h2>Common questions</h2>
+        <h3>Does it work with Cities: Skylines II?</h3>
+        <p>Yes, as an experiment, and without a mod: open your save, the <code>.cok</code> file in the game's <code>Saves</code> folder. Satellite view and street view work with the first game only.</p>
+        <h3>Do I need the mod's Windows viewer?</h3>
+        <p>No. Skyline Map only needs the <code>.cslmap</code> file, so the viewer doesn't matter on a Mac or Linux machine. <a target="_blank" rel="noopener" href="/blog/open-cslmap-file">The viewers compared</a>.</p>
+        <h3>The map looks out of date</h3>
+        <p>An export is a snapshot. Export again after you build, or turn on export on save, and open the newest file.</p>
+      </div>
+    </article>
+    <aside class="cta" aria-labelledby="cta-h">
+      <h2 id="cta-h">Open your city as a map.</h2>
+      <p>Free, in your browser. Your file is read on your computer. Nothing is uploaded unless you share your city.</p>
+      <a class="btn btn-primary" href="/" target="_blank" rel="noopener">Open your export</a>
+    </aside>
+    <aside class="related" aria-labelledby="rel-h">
+      <h2 id="rel-h">More guides</h2>
+      <ul class="related-list">
+        <li><a class="card" href="/blog/cities-skylines-route-planner">
+          <img data-shot="d-drive" data-sizes="(min-width: 50rem) 360px, 100vw" alt="" />
+          <div class="card-body"><h3>Driving, transit, walking and cycling directions in your Cities: Skylines city</h3><p>Plan Google Maps-style driving, public transit, walking and cycling routes on your own Cities: Skylines road and transit network, from a CSLMapView export. How it works and what it can&#x27;t know.</p></div>
+        </a></li><li><a class="card" href="/blog/cities-skylines-travel-time-map">
+          <img data-shot="d-reach-drive" data-sizes="(min-width: 50rem) 360px, 100vw" alt="" />
+          <div class="card-body"><h3>How far can you get in 30 minutes? Travel-time maps for your Cities: Skylines city</h3><p>Shade everywhere you can reach from one spot in your Cities: Skylines city within 15 to 60 minutes, by car, transit, walking or bike. Find gaps in your transit network and plan the next line.</p></div>
+        </a></li>
+      </ul>
+    </aside>
+  </main>
+  <footer class="foot">
+    <div class="container foot-in">
+      <a class="mark" href="/"><span class="mark-pin" aria-hidden="true"></span>Skyline Map</a>
+      <p>A free map viewer for Cities: Skylines CSLMapView exports. Screenshots are the live app; place names in them are shown in English.</p>
+      <nav aria-label="Footer"><a href="/">Open the app</a><a href="/blog/">Blog</a><a href="/showcase">Tour</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/hjun1052/skyline-map">GitHub</a></nav>
+    </div>
+  </footer>
+</body>
+</html>

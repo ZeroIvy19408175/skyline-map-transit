@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {platformFace} from '../src/platform-faces';
+import {boardsFor,boardTrackSections,type TimedService} from '../src/service-timetable';
+import type {CSeg,CSegType,CNode} from '../src/parse';
+import type {XY} from '../src/geo';
+const fixture=JSON.parse(readFileSync(process.argv[2],'utf8')) as {center:XY;segments:[number,CSeg][];types:[string,CSegType][];calls:{id:number;name:string;node:CNode;incoming:number[];outgoing:number[]}[]};
+const segments=new Map(fixture.segments),types=new Map(fixture.types);
+const tt:TimedService[]=fixture.calls.map((c,i)=>({id:c.id,name:c.name,mode:'metro',color:'#ff0000',stops:[c.node.id,100000+i],names:['Tsim Tsa Tsui','Destination'],offsets:[i*5,150],interval:150,platformFaces:[platformFace(c.node,c.outgoing,c.incoming,segments,types,'metro'),undefined],headsigns:{0:{to:'Destination'}}}));
+assert(tt.every(t=>t.platformFaces?.[0]));
+const raw=boardsFor(fixture.calls.map(c=>c.node.id),tt,28800,null),sections=boardTrackSections(raw,fixture.center);
+console.log(sections.map(s=>s.map(b=>({number:b.platformLabel,track:b.face?.track,lane:b.face?.lane,services:[...new Set(b.calls.map(c=>c.line.id))]}))));
+assert.equal(sections.length,2);assert.equal(sections[0].length,2);assert(sections[0].every(b=>b.face?.track===18296));
+assert(sections[0].every(b=>[1,25,127].every(id=>b.calls.some(c=>c.line.id===id))));
+assert.equal(sections[1].length,2);assert(sections[1].every(b=>b.face?.track===25563));
+console.log('Actual export track-face grouping: 6 Tozai service nodes → exactly 2 boards, separate orthogonal Ui-Sinseol tracks');

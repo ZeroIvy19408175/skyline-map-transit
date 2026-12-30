@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { PhysicalNetwork } from '../src/physical-lines';
+import type { CityData, CNode, CSeg, CSegType } from '../src/parse';
+import type { SchemInput } from '../src/schematic';
+import { sanitizeContext } from '../src/context';
+
+const nodes = new Map<number, CNode>([
+  [10, -1000, 0], [11, 0, 0], [12, 1000, 0], [13, 0, 500], [14, 1500, 100],
+].map(([id, x, z]) => [id, { id, x, y: 0, z, ug: false, srv: 'PublicTransport', subsrv: 'PublicTransportTrain', dist: 0, og: true, elev: 0 }]));
+const rail: CSegType = { name: 'Train Track', highway: false, lanes: [{ type: 'Vehicle', vType: 'Train', dir: 'Both', pos: 0, width: 4, speed: 2 }] };
+const seg = (id: number, sn: number, en: number, name: string, path: number[] | null = null): CSeg => ({ id, sn, en, name, customName: '', icls: name, width: 8, path, pts: [nodes.get(sn)!, nodes.get(en)!] });
+const city = { name: 'Test', generated: '', seaLevel: 0, nodes, segs: [
+  seg(100, 10, 11, rail.name), seg(101, 11, 12, rail.name), seg(102, 10, 13, rail.name), seg(103, 13, 12, rail.name), seg(104, 12, 14, rail.name),
+  seg(201, 10, 11, 'Route', [100]), seg(202, 11, 10, 'Route', [100]),
+  seg(203, 11, 12, 'Route', [101]), seg(204, 12, 11, 'Route', [101]),
+  seg(205, 10, 13, 'Route', [102]), seg(206, 13, 10, 'Route', [102]),
+  seg(207, 13, 12, 'Route', [103]), seg(208, 12, 13, 'Route', [103]),
+  seg(209, 12, 14, 'Route', [104]), seg(210, 14, 12, 'Route', [104]),
+], buildings: [], segTypes: new Map([[rail.name, rail]]), districts: [], parks: [],
+  transports: [{ id: 1, name: 'Raw #1', type: 'Train', color: [1, 2, 3], stops: [10, 11, 12, 11] }, { id: 2, name: 'Raw #2', type: 'Train', color: [1, 2, 3], stops: [10, 13, 12, 13] }, { id: 3, name: 'Raw #3', type: 'Train', color: [1, 2, 3], stops: [11, 12, 14, 12] }, { id: 4, name: 'Raw #4', type: 'Train', color: [1, 2, 3], stops: [12, 14] }],
+  height: new Float32Array(16), water: new Float32Array(16), terrainSize: 4, forest: new Uint8Array(16), forestSize: 4 } as CityData;
+const st = [...nodes.values()];
+const names = new Map(st.map((n, i) => [n.id, 'Station ' + i]));
+const schematic: SchemInput = { stations: st.map((n) => ({ x: n.x, z: n.z, name: names.get(n.id)! })), lines: city.transports.map((tr) => ({ id: tr.id, name: tr.name, color: '#112233', mode: 'train', stations: tr.stops.map((sid) => sid - 10), stopIds: tr.stops })) };
+const n = new PhysicalNetwork(city, schematic, names);
+assert.equal(n.stations.length, 5);
+assert.equal(n.runs.length, 4);
+const candidates = n.candidates('train', [{ station: 0 }, { station: 2 }]);
+assert.ok(candidates.length >= 2);
+const main = candidates.find((x) => x.sourceId === 1)!; assert.ok(main);
+assert.deepEqual(main.path.map((s) => s.id), [100, 101]);
+assert.equal(main.distance, 2000);
+assert.ok(main.matches.filter((m) => m.ref.id === 1).length >= 2);
+assert.ok(main.matches.filter((m) => m.ref.id === 1).every((m) => m.defaultSelected && m.coverage === 1));
+assert.ok(main.matches.some((m) => m.ref.id === 3 && m.coverage === 0.5));
+assert.ok(main.matches.every((m) => m.ref.id !== 2 && m.ref.id !== 4));
+assert.ok(main.matches.filter((m) => m.ref.id === 3).every((m) => !m.defaultSelected), 'one-track shared overlap is not auto-selected');
+const via = n.candidates('train', [{ station: 0 }, { station: 3 }, { station: 2 }]);
+assert.ok(via.some((x) => x.path.map((s) => s.id).join() === '102,103'));
+assert.ok(via.every((x) => x.path.some((p) => p.id === 102 || p.id === 103)));
+const pick = n.pick('train', [-500, 2])!;
+assert.deepEqual(pick.anchor, { track: 100, offset: .5 });
+const partial = n.candidates('train', [pick.anchor, { station: 2 }])[0];
+assert.equal(partial.distance, 1500); assert.equal(partial.path[0].from, .5);
+const reverse = n.candidates('train', [{ station: 2 }, { station: 0 }]);
+assert.ok(reverse.some((x) => x.path.map((s) => s.id).join() === '101,100' && x.path.every((s) => s.from > s.to)));
+assert.equal(n.inspect('train', [{ id: 100, a: 10, b: 11, from: 0, to: 1 }, { id: 103, a: 13, b: 12, from: 0, to: 1 }]), null, 'no unconnected invented track');
+assert.equal(n.inspect('metro', main.path), null);
+const persisted = sanitizeContext({ format: 'skyline-atlas-context', operators: [{ id: 'op', name: 'Company', rule: null }], physicalLines: [{ id: 'p1', name: 'SAT', mode: 'train', operatorId: 'op', path: main.path, members: main.matches.map((r) => ({ key: r.key, ref: r.ref, enabled: r.defaultSelected, grade: '各停' })) }] }, 'Test');
+assert.equal(persisted.physicalLines.length, 1); assert.equal(persisted.physicalLines[0].operatorId, 'op'); assert.equal(persisted.physicalLines[0].members[0].grade, '各停');
+assert.deepEqual(sanitizeContext(JSON.parse(JSON.stringify(persisted)), 'Test').physicalLines, persisted.physicalLines);
+assert.deepEqual(sanitizeContext({ format: 'skyline-atlas-context' }, 'Test').physicalLines, []);
+console.log('physical line checks passed');
+import { sectionParts } from '../src/physical-fares';
+import { journeyFare } from '../src/context';
+import type { PhysicalLine } from '../src/physical-lines';
+import type { Leg } from '../src/router';
+
+const section = (id: string, name: string, operatorId: string, track: number): PhysicalLine => {
+  const p = main.path.find((s) => s.id === track)!;
+  const raw = n.inspect('train', [p])!;
+  return { id, name, mode: 'train', operatorId, path: raw.path, members: raw.matches.map((r) => ({ key: r.key, ref: r.ref, enabled: true, grade: 'Rapid', pieces: r.pieces.map((q, i) => ({ hop: q.hop, piece: q.piece, slice: r.slices[i] })) })) };
+};
+const leg: Leg = { kind: 'ride', line: { id: 1, mode: 'train', name: 'raw', color: '#123456' }, dist: 2000, time: 120, coords: [], steps: [], hopIndices: [0, 1], physicalPieces: n.ridePieces(1, [0, 1]) };
+assert.ok(leg.physicalPieces);
+const a = section('a', 'A', 'x', 100), b = section('b', 'B', 'y', 101);
+const parts = sectionParts(leg, [a, b]);
+assert.deepEqual(parts.map((p) => [p.names[0], p.operatorId, p.distance]), [['A', 'x', 1000], ['B', 'y', 1000]]);
+const rule = { base: 150, includedKm: 10, tiers: [] };
+const transfer = { mode: 'separate' as const, windowMin: null, maxTransfers: null };
+const priced = (lines: PhysicalLine[]) => journeyFare(sectionParts(leg, lines).map((p) => ({ mode: 'train', label: p.names.join('/'), km: p.distance / 1000, boardAt: 0, operatorId: p.operatorId ?? undefined, rule: p.conflict ? null : rule })), transfer);
+assert.equal(priced([a, b]).total, 300);
+assert.equal(priced([a, { ...b, operatorId: 'x' }]).total, 150);
+const dup = { ...a, id: 'c', name: 'Overlap' };
+assert.equal(priced([a, dup, b]).total, 300);
+const conflict = { ...dup, operatorId: 'z' };
+assert.equal(priced([a, conflict, b]).total, 150);
+assert.equal(priced([a, conflict, b]).missing.length, 1);
+assert.equal(sectionParts({ ...leg, physicalPieces: undefined }, [a, b]).length, 1);
+const persisted2 = sanitizeContext({ format: 'skyline-atlas-context', operators: [{ id: 'x', name: 'X', rule }, { id: 'y', name: 'Y', rule }], physicalLines: [a, b] }, 'Test');
+assert.deepEqual(persisted2.physicalLines, [a, b]);
+console.log('physical section fares passed');
+import { serviceDirection } from '../src/service-direction';
+assert.deepEqual(serviceDirection(['A','B','C','B'],0),{to:'C'});
+assert.deepEqual(serviceDirection(['A','B','C','B'],3),{to:'A'});
+assert.deepEqual(serviceDirection(['A','B'],0),{to:'B'});
+assert.deepEqual(serviceDirection(['A','B','C'],0),{via:'B'});
+assert.deepEqual(serviceDirection(['A','B','C','D','B'],0),{via:'B'});
+assert.ok(main.matches.some(m => m.ref.id === 1 && m.stations.includes(10) && m.stations.includes(11) && m.stations.includes(12)));
+const short = n.inspect('train',[main.path[0]])!;
+assert.ok(short.matches.some(m => m.ref.id === 1 && m.defaultSelected));
+assert.ok(partial.matches.filter(m => m.ref.id === 1).every(m => !m.stations.includes(10)), 'mid-track boundary is not a station');
+const real = n.ridePieces(1,[0,1])!;
+assert.deepEqual([real[0].fromStation,real[0].toStation,real[1].fromStation,real[1].toStation],['Station 0','Station 1','Station 1','Station 2']);
+console.log('station and direction checks passed');
+import { countOperatorChanges } from '../src/physical-fares';
+assert.deepEqual(countOperatorChanges(['A','B']), { changes: 1, complete: true, known: true });
+assert.deepEqual(countOperatorChanges(['A','A']), { changes: 0, complete: true, known: true });
+assert.deepEqual(countOperatorChanges(['A','B','A']), { changes: 2, complete: true, known: true });
+assert.deepEqual(countOperatorChanges(['A',null,'B']), { changes: 0, complete: false, known: true });
+assert.deepEqual(countOperatorChanges(['A','B',null,'A']), { changes: 1, complete: false, known: true });
+assert.deepEqual(countOperatorChanges([null,null]), { changes: 0, complete: false, known: false });
+console.log('operator change counts passed');
+import { bestSchematic, renderSchematic, placeLabels } from '../src/schematic-render';
+const layout = bestSchematic(schematic, ['train']);
+const logo = 'data:image/png;base64,AAAA';
+const marks = new Map([[1,[{name:'X',logo},{name:'Y',logo}]]]);
+const svg = renderSchematic(layout, { theme:'light', stationMarks:marks });
+assert.equal((svg.match(/class="sm-operator-logo"/g) || []).length,2);
+assert.ok(svg.includes('data-station="1"'));
+const withMark = placeLabels(layout, marks).labels.find(l=>l.station===1)!;
+assert.ok(withMark.box.hw >= withMark.size * 1.05);
+console.log('schematic operator mark checks passed');
+
+// Check the actual station layer's expressions using MapLibre's own evaluator.
+import { buildStyle } from '../src/style';
+import { createPropertyExpression, latest } from '@maplibre/maplibre-gl-style-spec';
+const stationLayer = buildStyle({ theme: 'light', terrain: true, transit: true, bus: true, cycling: false, buildings3d: false, grid: false, labels: true, contours: false }, 'http://127.0.0.1/').layers.find(l => l.id === 'station')!;
+const evalStation = (key: string, zoom: number, properties: Record<string, unknown>) => {
+  const expr = createPropertyExpression((stationLayer as any).layout[key], key, (latest as any).layout_symbol[key]);
+  if (expr.result !== 'success') throw new Error(JSON.stringify(expr.value));
+  return expr.value.evaluate({ zoom }, { type: 1, properties } as any) as any;
+};
+for (const poi of ['train', 'metro']) {
+  const fallback = { poi, name: 'Central', nlines: 1, color: '#123456', rank: 1 };
+  const branded = { ...fallback, operatorBadge: 'operator-station-test' };
+  for (const zoom of [12, 14, 17]) {
+    assert.equal(evalStation('icon-image', zoom, branded).name, branded.operatorBadge);
+    assert.equal(evalStation('icon-anchor', zoom, branded), 'right');
+    assert.deepEqual(evalStation('text-variable-anchor-offset', zoom, branded).values, ['left', [0.25, 0]]);
+    assert.equal(evalStation('text-field', zoom, branded).toString(), 'Central');
+    assert.equal(evalStation('icon-image', zoom, fallback).name, 'st-' + poi + '-#123456');
+    assert.equal(evalStation('icon-anchor', zoom, fallback), 'center');
+    assert.equal(evalStation('text-variable-anchor-offset', zoom, fallback).values.length, 12);
+    assert.equal(evalStation('icon-image', zoom, { ...fallback, nlines: 2 }).name, 'st-x-' + poi);
+  }
+}
+console.log('station operator icon and fixed left-of-name checks passed');
