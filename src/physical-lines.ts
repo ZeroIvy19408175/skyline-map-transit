@@ -111,7 +111,9 @@ export class PhysicalNetwork {
       if (Math.hypot(pts[0][0] - a.x, pts[0][1] - a.z) + Math.hypot(pts.at(-1)![0] - b.x, pts.at(-1)![1] - b.z) >
           Math.hypot(pts[0][0] - b.x, pts[0][1] - b.z) + Math.hypot(pts.at(-1)![0] - a.x, pts.at(-1)![1] - a.z)) pts.reverse();
       const length = len(pts);
-      if (length > 0.01) this.tracks.set(seg.id, { id: seg.id, a: seg.sn, b: seg.en, pts, length, stationTrack:/station[ _-]*tracks?|tracks?[ _-]*station/i.test(seg.name+' '+seg.icls), modes, observed: new Map() });
+      // A recorded segment can connect distinct node IDs at identical coordinates.
+      // Preserve the explicit topological edge, but never invent an edge between nearby nodes.
+      if (length > 0.01 || (length === 0 && a.x === b.x && a.y === b.y && a.z === b.z && !!used.get(seg.id)?.size)) this.tracks.set(seg.id, { id: seg.id, a: seg.sn, b: seg.en, pts, length, stationTrack:/station[ _-]*tracks?|tracks?[ _-]*station/i.test(seg.name+' '+seg.icls), modes, observed: new Map() });
     }
     for (const tr of city.transports) {
       const mode = modeOf(tr.type); if (!mode) continue;
@@ -175,7 +177,7 @@ export class PhysicalNetwork {
   pick(mode: RailMode, p: XY): { anchor: RailAnchor; distance: number } | null {
     let best: { anchor: RailAnchor; distance: number } | null = null;
     for (const track of this.tracks.values()) {
-      if (!this.directions(track, mode).size) continue;
+      if (track.length === 0 || !this.directions(track, mode).size) continue;
       const hit = projected(track, p);
       if (hit.distance <= 100 && (!best || hit.distance < best.distance)) best = { anchor: { track: track.id, offset: hit.offset }, distance: hit.distance };
     }
@@ -185,7 +187,7 @@ export class PhysicalNetwork {
   private snaps(anchor: RailAnchor, mode: RailMode): Snap[] {
     if ('station' in anchor) return (this.stationStops.get(anchor.station)?.get(mode) ?? []).flatMap((id) => this.stopSnaps.get(mode + ':' + id) ?? []);
     const t = this.tracks.get(anchor.track);
-    return t && this.directions(t, mode).size && Number.isFinite(anchor.offset) && anchor.offset >= 0 && anchor.offset <= 1 ? [{ track: t.id, offset: rounded(anchor.offset) }] : [];
+    return t && t.length > 0 && this.directions(t, mode).size && Number.isFinite(anchor.offset) && anchor.offset >= 0 && anchor.offset <= 1 ? [{ track: t.id, offset: rounded(anchor.offset) }] : [];
   }
 
   private graph(mode: RailMode, anchors: RailAnchor[]) {
@@ -303,7 +305,7 @@ export class PhysicalNetwork {
   }
 
   geometry(path: TrackSlice[]): XY[][] {
-    return path.flatMap((s) => { const t = this.tracks.get(s.id); return t && t.a === s.a && t.b === s.b ? [clip(t, s.from, s.to)] : []; });
+    return path.flatMap((s) => { const t = this.tracks.get(s.id); return t && t.length > 0 && t.a === s.a && t.b === s.b ? [clip(t, s.from, s.to)] : []; });
   }
 
   ridePieces(id: number, hops: number[]): RidePiece[] | undefined {
@@ -311,7 +313,7 @@ export class PhysicalNetwork {
     if (!run || !hops.length) return;
     const out: RidePiece[] = [];
     for (const hop of hops) {
-      const parts = run.parts.filter((p) => p.hop === hop);
+      const parts = run.parts.filter((p) => p.hop === hop && this.tracks.get(p.slice.id)!.length > 0);
       if (!parts.length) return;
       for (const [i, p] of parts.entries()){const track=this.tracks.get(p.slice.id)!;out.push({ hop, piece: p.piece, slice: p.slice, length: Math.abs(p.slice.to - p.slice.from) * track.length,...(track.stationTrack?{stationTrackLength:track.length}:{}),
         ...(i === 0 && this.names.get(p.fromStop) ? { fromStation: this.names.get(p.fromStop) } : {}),

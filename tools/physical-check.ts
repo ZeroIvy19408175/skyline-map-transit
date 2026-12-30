@@ -136,3 +136,25 @@ for (const poi of ['train', 'metro']) {
   }
 }
 console.log('station operator icon and fixed left-of-name checks passed');
+
+// Explicit zero-length exported connector, not a geometry-based nearest-neighbour merge.
+{
+  const aa = { ...nodes.get(10)!, id: 301 }, b = {...nodes.get(11)!,id:302}, co = {...b,id:303}, d = {...nodes.get(12)!,id:304};
+  const ns = new Map([aa,b,co,d].map(n=>[n.id,n]));
+  const mk=(id:number,sn:number,en:number,path:number[]|null=null):CSeg=>({id,sn,en,name:rail.name,customName:'',icls:rail.name,width:8,path,pts:[ns.get(sn)!,ns.get(en)!]});
+  const route={id:9,name:'Explicit connector service',type:'Train',color:[1,2,3] as [number,number,number],stops:[301,304]};
+  const zs=[mk(301,301,302),mk(302,302,303),mk(303,303,304),mk(304,301,304,[301,302,303]),mk(305,304,301,[303,302,301])];
+  const f={...city,nodes:ns,transports:[route],segs:zs};
+  const net=new PhysicalNetwork(f);
+  const anchors=[{track:301,offset:.5},{track:303,offset:.5}];
+  assert.ok(net.candidates('train',anchors).some(c=>c.path.map(s=>s.id).join(',')==='301,302,303'&&c.distance===1000&&c.geometry.every(g=>g.length>=2)));
+  assert.ok(net.candidates('train',anchors.reverse()).some(c=>c.path.map(s=>s.id).join(',')==='303,302,301'&&c.distance===1000));
+  assert.ok(net.runs[0].parts.some(p=>p.slice.id===302));
+  assert.equal(net.ridePieces(9,[0])?.reduce((n,p)=>n+p.length,0),2000);
+  assert.ok(net.ridePieces(9,[0])?.every(p=>p.length>0));
+  assert.notEqual((net.pick('train',[0,0])?.anchor as {track:number}).track,302);
+  assert.equal(net.candidates('train',[{track:302,offset:.5},{track:303,offset:.5}]).length,0);
+  const split=new PhysicalNetwork({...f,segs:zs.filter(s=>s.id!==302)});
+  assert.equal(split.candidates('train',anchors).length,0,'coincident but unconnected nodes stay separate');
+  console.log('explicit zero-length connector: exact path only, no selection or distance, opposite direction retained; coincident unconnected tracks still separate');
+}
