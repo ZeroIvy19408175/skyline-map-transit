@@ -1510,6 +1510,8 @@ export const RU: Record<string, string> = {
   "{n} people voted in your poll in {city}": "В вашем опросе ({city}) проголосовали: {n}",
   "Terms of use": "Условия использования",
   "Read": "Читать",
+  "Select multiple track routes, including either direction.": "Выберите несколько путей, включая оба направления.",
+  "Add another path": "Добавить ещё путь",
   "Select all": "Выбрать всё",
   "We have terms of use now": "У нас появились условия использования",
   "I am at least 14 years old": "Мне есть 14 лет",

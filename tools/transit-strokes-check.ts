@@ -50,3 +50,15 @@ const marks=[{id:'sat',logo:'data:image/svg+xml;base64,AAA'},{id:'metro',logo:'d
 assert.equal(operatorBadgeKey(marks),operatorBadgeKey(marks.map(m=>({...m}))));assert.notEqual(operatorBadgeKey(marks),operatorBadgeKey([marks[0]]));
 assert.deepEqual(operatorBadgeLayout(2),{width:59,height:28,slots:[{x:0,size:28,alpha:1},{x:31,size:28,alpha:1}]});assert.equal(operatorBadgeLayout(1).width,28);
 console.log('Boundary two logos get distinct full-alpha slots, stable identity, single logo unaffected');
+
+// Multiple independent candidate paths in one named corridor: shared segment
+// emitted once; separate main/passing/return segments retain their own IDs.
+{
+ const p1={...path,from:0,to:1},p2={id:90,a:500,b:600,from:0,to:1},p3={id:91,a:501,b:601,from:1,to:0};
+ const multi:PhysicalLine={...corridor,path:[p1,p2],paths:[{path:[p1,p2],direction:'forward'},{path:[p3,{...p1,from:1,to:0}],direction:'reverse'}],members:[member(1,p1),member(2,p1),member(1,p2),member(2,p3)]};
+ const result=transitStrokes(source,[],[multi],colors).features.filter(f=>f.properties.physicalId===multi.id);
+ assert.deepEqual(result.map(f=>Number(f.properties.seg)).sort((a,b)=>a-b),[10,90,91]);
+ assert.ok(result.every(f=>f.properties.color===multi.color));
+ assert.equal(result.filter(f=>f.properties.seg===10).length,1);
+ console.log('multi-path named corridor: shared stroke once, both independent alignments retained with selected colour');
+}

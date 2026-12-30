@@ -1514,6 +1514,8 @@ export const KO: Record<string, string> = {
   "{n} people voted in your poll in {city}": "{city} 투표에 {n}명이 참여했어요",
   "Terms of use": "이용약관",
   "Read": "보기",
+  "Select multiple track routes, including either direction.": "여러 경로를 선택할 수 있습니다. 양방향도 선택할 수 있습니다.",
+  "Add another path": "다른 경로 추가",
   "Select all": "모두 선택",
   "We have terms of use now": "이용약관이 생겼어요",
   "I am at least 14 years old": "만 14세 이상",

@@ -11,15 +11,31 @@ export type RailAnchor = { station: number } | { track: number; offset: number }
 export interface RailStation { id: number; name: string; modes: RailMode[] }
 export interface PhysicalRange {
   key: string; ref: LineRef; fromStop: number; toStop: number; fromName: string; toName: string;
-  stations: number[]; direction: 'forward' | 'reverse'; distance: number; coverage: number; defaultSelected: boolean; slices: TrackSlice[]; pieces: { hop: number; piece: number; from: number; to: number }[];
+  stations: number[]; direction: 'forward' | 'reverse'; distance: number; coverage: number; defaultSelected: boolean; slices: TrackSlice[]; pieces: { hop: number; piece: number; from: number; to: number }[]; pieceStops?: {from?:number;to?:number}[]; pieceLengths?:number[];
 }
 export type MemberPiece = { hop: number; piece: number; slice: TrackSlice };
 export type RidePiece = MemberPiece & { length: number; /** Full length of recorded station/platform track, if applicable. */ stationTrackLength?:number; fromStation?: string; toStation?: string };
 export interface PhysicalMember { key: string; ref: LineRef; enabled: boolean; grade: string; pieces?: MemberPiece[]; stations?: number[] }
+export interface PhysicalPath { path: TrackSlice[]; sourceId?: number; direction?: 'forward'|'reverse' }
 export interface PhysicalLine {
-  id: string; name: string; mode: RailMode; operatorId: string | null; color?: string; path: TrackSlice[]; members: PhysicalMember[];
+  id: string; name: string; mode: RailMode; operatorId: string | null; color?: string; path: TrackSlice[]; paths?: PhysicalPath[]; members: PhysicalMember[];
 }
-export interface PhysicalCandidate { sourceId?: number; path: TrackSlice[]; distance: number; geometry: XY[][]; matches: PhysicalRange[] }
+export interface PhysicalCandidate { sourceId?: number; direction?: 'forward'|'reverse'; path: TrackSlice[]; distance: number; geometry: XY[][]; matches: PhysicalRange[] }
+/** Each selected route remains ordered and independently traversable. Only membership/rendering uses the union. */
+export const physicalPaths = (line: Pick<PhysicalLine,'path'|'paths'>): PhysicalPath[] => line.paths?.length ? line.paths : [{path:line.path}];
+export function unionTrackSlices(paths: PhysicalPath[]): TrackSlice[] {
+  const buckets=new Map<string,TrackSlice[]>();
+  for(const {path} of paths)for(const slice of path){const key=[slice.id,slice.a,slice.b].join(':');const arr=buckets.get(key)??[];arr.push(slice);buckets.set(key,arr);}
+  const out:TrackSlice[]=[];
+  for(const slices of buckets.values()){
+    const first=slices[0],forward=first.to>first.from;
+    const ranges=slices.map(s=>[Math.min(s.from,s.to),Math.max(s.from,s.to)]).sort((a,b)=>a[0]-b[0]), merged:number[][]=[];
+    for(const r of ranges){const last=merged.at(-1);if(last&&r[0]<=last[1]+1e-6)last[1]=Math.max(last[1],r[1]);else merged.push([...r]);}
+    for(const [lo,hi] of merged)out.push({...first,from:forward?lo:hi,to:forward?hi:lo});
+  }
+  return out;
+}
+export const physicalSlices = (line: Pick<PhysicalLine,'path'|'paths'>) => line.paths?.length && line.paths.length>1 ? unionTrackSlices(line.paths) : line.path;
 interface Track { id: number; a: number; b: number; pts: XY[]; length: number; stationTrack:boolean; modes: Map<RailMode, Set<1 | -1>>; observed: Map<RailMode, Set<1 | -1>> }
 interface RunPart { hop: number; piece: number; fromStop: number; toStop: number; slice: TrackSlice }
 export interface PhysicalRun { ref: LineRef; parts: RunPart[]; stops: number[] }
@@ -304,6 +320,18 @@ export class PhysicalNetwork {
     return [...combined.values()].slice(0, 5);
   }
 
+  candidatePaths(mode:RailMode,anchors:RailAnchor[]):PhysicalCandidate[]{
+    return [...this.candidates(mode,anchors).map(c=>({...c,direction:'forward' as const})),...this.candidates(mode,[...anchors].reverse()).map(c=>({...c,direction:'reverse' as const}))];
+  }
+
+  combine(mode:RailMode,paths:PhysicalPath[]):PhysicalCandidate|null{
+    if(!paths.length||paths.length>30)return null;
+    if(paths.length===1)return this.inspect(mode,paths[0].path);
+    if(paths.some(p=>!this.inspect(mode,p.path)))return null;
+    const path=unionTrackSlices(paths),distance=path.reduce((sum,s)=>sum+Math.abs(s.from-s.to)*this.tracks.get(s.id)!.length,0);
+    return {path,distance,geometry:this.geometry(path),matches:this.matches(mode,path)};
+  }
+
   geometry(path: TrackSlice[]): XY[][] {
     return path.flatMap((s) => { const t = this.tracks.get(s.id); return t && t.length > 0 && t.a === s.a && t.b === s.b ? [clip(t, s.from, s.to)] : []; });
   }
@@ -326,7 +354,7 @@ export class PhysicalNetwork {
     const run = this.runs.find((r) => r.ref.id === id);
     if (!run) return [];
     if (key && section) {
-      const match = this.matches(section.mode, section.path).find((r) => r.key === key);
+      const match = this.matches(section.mode, physicalSlices(section)).find((r) => r.key === key);
       if (match) return this.geometry(match.slices);
     }
     return this.geometry(run.parts.map((p) => p.slice));
@@ -410,7 +438,9 @@ export class PhysicalNetwork {
           if (all[0]?.piece === p.piece && same(all[0].slice.from, p.slice.from)) ids.push(p.fromStop);
           if (all.at(-1)?.piece === p.piece && same(all.at(-1)!.slice.to, p.slice.to)) ids.push(p.toStop);
           return ids;
-        }))], slices: chunk.parts.map((p) => p.slice), pieces: chunk.parts.map((p) => ({ hop: p.hop, piece: p.piece, from: p.slice.from, to: p.slice.to })) });
+        }))], slices: chunk.parts.map((p) => p.slice), pieces: chunk.parts.map((p) => ({ hop: p.hop, piece: p.piece, from: p.slice.from, to: p.slice.to })),
+          pieceStops:chunk.parts.map(p=>{const b=hopBounds.get(p.hop)!;return {...(b[0].piece===p.piece&&same(b[0].slice.from,p.slice.from)?{from:p.fromStop}:{}),...(b[1].piece===p.piece&&same(b[1].slice.to,p.slice.to)?{to:p.toStop}:{})};}),
+          pieceLengths:chunk.parts.map(p=>Math.abs(p.slice.to-p.slice.from)*this.tracks.get(p.slice.id)!.length) });
       }
     }
     return matches;

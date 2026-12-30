@@ -1518,6 +1518,8 @@ export const ZH: Record<string, string> = {
   "{n} people voted in your poll in {city}": "{n} 人参与了您在 {city} 的投票",
   "Terms of use": "使用条款",
   "Read": "查看",
+  "Select multiple track routes, including either direction.": "可选择多条轨道路由，包括两个方向。",
+  "Add another path": "添加另一条路径",
   "Select all": "全选",
   "We have terms of use now": "我们现在有了使用条款",
   "I am at least 14 years old": "我已年满 14 周岁",

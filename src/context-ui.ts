@@ -10,8 +10,8 @@ import { iconDataUrl } from './icons';
 import { bottomSheet } from './sheet';
 import type { ServicePattern, ServiceSuggestion } from './service-groups';
 import type { ThroughCandidate } from './through';
-import { groupPhysicalRanges, groupMembers } from './physical-range-groups';
-import { RAIL_MODES, type RailMode, type RailAnchor, type RailStation, type PhysicalCandidate, type PhysicalLine, type PhysicalMember } from './physical-lines';
+import { groupPhysicalRanges, groupMembers, reconcilePhysicalRanges } from './physical-range-groups';
+import { RAIL_MODES, physicalPaths, type PhysicalPath, type RailMode, type RailAnchor, type RailStation, type PhysicalCandidate, type PhysicalLine, type PhysicalMember } from './physical-lines';
 import type { XY } from './geo';
 import { t, tn, getLang, locale } from './i18n';
 import {
@@ -457,17 +457,17 @@ export function createContextEditor(store: ContextStore, hooks: { flyTo: (x: num
   const sheet = bottomSheet(el, { scroll: () => (el.querySelector('.ctx-body') as HTMLElement) ?? wrap, snaps: ['half', 'full'], peek: () => 0, onDismiss: () => close() });
   const st = { tab: 'tolls' as Tab, editing: '' as string, q: '', draft: null as FareRule | null };
 
-  const phys = { id: null as string | null, editing: false, name: '', color: '' as string, mode: 'metro' as string, whole: new Set<number>(), track: true, reselect:false, operatorId: null as string | null, anchors: [null, null] as (RailAnchor | null)[], candidates: [] as PhysicalCandidate[], chosen: -1,
+  const phys = { id: null as string | null, editing: false, name: '', color: '' as string, mode: 'metro' as string, whole: new Set<number>(), track: true, reselect:false, operatorId: null as string | null, anchors: [null, null] as (RailAnchor | null)[], candidates: [] as PhysicalCandidate[], chosen: new Set<number>(), combined: null as PhysicalCandidate|null, history: new Map<string,PhysicalMember>(),
     members: new Map<string, PhysicalMember>(), unmatched: [] as PhysicalMember[], request: 0, action: '', picking: -1, error: false, busy: false };
   const resetPhysical = () => {
     phys.id = null; phys.editing = false; phys.name = '';phys.color=''; phys.mode = 'metro'; phys.whole.clear(); phys.track=true;phys.reselect=false; phys.operatorId = null; phys.anchors = [null, null];
-    phys.candidates = []; phys.chosen = -1; phys.members.clear(); phys.unmatched = []; phys.picking = -1; phys.error = false; phys.busy = false; phys.request++; hooks.physicalClear();
+    phys.candidates = []; phys.chosen.clear(); phys.combined=null; phys.history.clear(); phys.members.clear(); phys.unmatched = []; phys.picking = -1; phys.error = false; phys.busy = false; phys.request++; hooks.physicalClear();
   };
   const editDefinition = (id:string) => {
     const d=store.definitionById(id); if(!d)return;
     resetPhysical();phys.id=d.id;phys.editing=true;phys.name=d.name;phys.whole=new Set(d.lines.map(r=>r.id));
     const l=d.corridor;phys.track=!!l;phys.mode=l?.mode??d.lines[0]?.mode??'metro';
-    if(l){phys.operatorId=l.operatorId;phys.color=l.color??'';phys.members=new Map(l.members.map(m=>[m.key,structuredClone(m)]));physicalRequest('physicalInspect',{path:l.path});}
+    if(l){phys.operatorId=l.operatorId;phys.color=l.color??'';phys.members=new Map(l.members.map(m=>[m.key,structuredClone(m)]));phys.history=new Map(phys.members);physicalRequest('physicalInspect',{paths:physicalPaths(l)});}
   };
   const readPhysical = () => {
     phys.name = el.querySelector<HTMLInputElement>('[data-physical-name]')?.value ?? phys.name;
@@ -479,14 +479,20 @@ export function createContextEditor(store: ContextStore, hooks: { flyTo: (x: num
     phys.action = action; phys.busy = true; phys.error = false;
     hooks.physicalRequest({ type: action, id: ++phys.request, mode: phys.mode, ...data }); render();
   };
-  const choosePhysical = (i: number, saved: PhysicalMember[] = []) => {
-    const candidate = phys.candidates[i]; if (!candidate) return;
-    phys.chosen = i;
-    const old = new Map(saved.map((m) => [m.key, m]));
-    const defaults=new Map(groupPhysicalRanges(candidate.matches,candidate.distance).map(g=>[g.range.ref.id,g.defaultSelected]));
-    phys.members = new Map(candidate.matches.map((r) => [r.key, { key: r.key, ref: r.ref, enabled: old.get(r.key)?.enabled ?? defaults.get(r.ref.id) ?? r.defaultSelected, grade: old.get(r.key)?.grade ?? '', stations: r.stations, pieces: r.pieces.map((p, i) => ({ hop: p.hop, piece: p.piece, slice: r.slices[i] })) }]));
-    phys.unmatched = saved.filter((m) => !phys.members.has(m.key));
-    hooks.physicalPreview(candidate.geometry, 'section');
+  const selectedPaths = ():PhysicalPath[] => [...phys.chosen].sort((a,b)=>a-b).flatMap(i=>{const p=phys.candidates[i];return p?[{path:p.path,...(p.sourceId!==undefined?{sourceId:p.sourceId}:{}),...(p.direction?{direction:p.direction}:{})}]:[];});
+  const combineSelection=()=>{
+    for(const [k,m] of phys.members)phys.history.set(k,structuredClone(m));
+    phys.combined=null;
+    if(!phys.chosen.size){phys.members.clear();hooks.physicalClear();return render();}
+    return physicalRequest('physicalCombine',{paths:selectedPaths()});
+  };
+  const applyCombined=(candidate:PhysicalCandidate, saved:PhysicalMember[]=[])=>{
+    phys.combined=candidate;
+    const result=reconcilePhysicalRanges(candidate.matches,candidate.distance,[...phys.members.values()],[...phys.history.values(),...saved]);
+    phys.members=result.members;
+    phys.combined={...candidate,matches:result.ranges};
+    phys.unmatched=saved.filter(m=>!phys.members.has(m.key)&&!candidate.matches.some(r=>r.ref.id===m.ref.id));
+    hooks.physicalPreview(candidate.geometry,'section');
   };
   const cur = () => store.currency();
   const moneyIn = (attrs: string, v: number | null, ph = '') => moneyField(store, attrs, v, ph);
@@ -614,8 +620,8 @@ export function createContextEditor(store: ContextStore, hooks: { flyTo: (x: num
     const anchors = old && old.corridor && !phys.reselect ? `<div class="ctx-row"><b>${t('Through-running track section')}</b><button class="pill" data-line-reselect>${t('Change track route')}</button></div>` : `<div class="ctx-card"><b>${t('Through-running track section')}</b>${phys.anchors.map((v, i) => `<div class="ctx-physical-anchor"><label><span class="muted small">${i === 0 ? t('Start station or track') : i === phys.anchors.length - 1 ? t('End station or track') : t('Waypoint')}</span><select data-physical-anchor="${i}"><option value="">${t('Choose station')}</option>${v && 'track' in v ? `<option value="track" selected>${t('Track {n}', { n: v.track })}</option>` : ''}${stations.map((s) => `<option value="${s.id}" ${v && 'station' in v && v.station === s.id ? 'selected' : ''}>${esc(s.name || t('Stop {n}', { n: s.id }))}</option>`).join('')}</select></label><button class="pill" data-physical-pick="${i}">${phys.picking === i ? t('Select on map') : t('Pick track on map')}</button>${i > 0 && i < phys.anchors.length - 1 ? `<button class="icon-btn sm" aria-label="${t('Remove')}" data-physical-drop-anchor="${i}">${svg(CLOSE)}</button>` : ''}</div>`).join('')}
       ${phys.anchors.length < 8 ? `<button class="link-btn" data-physical-via>${t('Add waypoint')}</button>` : ''}
       <button class="pill primary" data-physical-find ${phys.busy || phys.anchors.some((a) => !a) ? 'disabled' : ''}>${t('Find track routes')}</button>${phys.picking >= 0 ? `<p class="muted small">${t('Click a real rail segment on the map.')}</p>` : ''}</div>`;
-    const candidate = phys.candidates[phys.chosen];
-    const candidates = phys.candidates.length ? `<div class="ctx-card"><b>${t('Track route candidates')}</b>${phys.candidates.map((r, i) => `<button class="ctx-physical-candidate${i === phys.chosen ? ' on' : ''}" data-physical-choice="${i}"><span>${t('Route {n}', { n: i + 1 })}${r.sourceId !== undefined ? ` · ${t('Recorded service #{n}', { n: r.sourceId })}` : ''}</span><b>${(r.distance / 1000).toFixed(2)} km</b><small>${tn(r.path.length, '{n} track section', '{n} track sections')}</small></button>`).join('')}</div>` : '';
+    const candidate = phys.combined;
+    const candidates = phys.candidates.length ? `<div class="ctx-card"><b>${t('Track route candidates')}</b><p class="muted small">${t('Select multiple track routes, including either direction.')}</p><div class="muted small">${phys.chosen.size} / ${phys.candidates.length}${candidate ? ' · '+(candidate.distance/1000).toFixed(2)+' km' : ''}</div><button class="link-btn" data-physical-select-all>${t('Select all')}</button><button class="link-btn" data-physical-add-path>${t('Add another path')}</button>${phys.candidates.map((r, i) => `<button class="ctx-physical-candidate${phys.chosen.has(i) ? ' on' : ''}" aria-pressed="${phys.chosen.has(i)}" data-physical-choice="${i}"><span>${phys.chosen.has(i)?'✓ ':''}${t('Route {n}', { n: i + 1 })}${r.direction ? ' · '+t(r.direction==='forward'?'Forward':'Reverse') : ''}${r.sourceId !== undefined ? ` · ${t('Recorded service #{n}', { n: r.sourceId })}` : ''}</span><b>${(r.distance / 1000).toFixed(2)} km</b><small>${tn(r.path.length, '{n} track section', '{n} track sections')}</small></button>`).join('')}</div>` : '';
     const ranges = candidate ? `<div class="ctx-card"><b>${t('Services using this track')}</b><p class="muted small">${t('Each service is shown once. Its checkbox controls every overlapping range; use Show service path to inspect the whole route.')}</p>${groupPhysicalRanges(candidate.matches,candidate.distance).map(({range:r,sharedDistance,coverage}) => {
       const id=r.ref.id,members=groupMembers(candidate.matches,phys.members,id);
       const enabled=members.every(m=>m.enabled),mixed=members.some(m=>m.enabled)&&!enabled;
@@ -680,30 +686,32 @@ export function createContextEditor(store: ContextStore, hooks: { flyTo: (x: num
     if (editPhysical) {
       editDefinition(editPhysical); return render();
     }
-    if(tg.closest('[data-line-reselect]')){readPhysical();phys.reselect=true;phys.anchors=[null,null];return render();}
+    if(tg.closest('[data-line-reselect]')){if(phys.busy)return;readPhysical();phys.reselect=true;phys.anchors=[null,null];return render();}
     if (tg.closest('[data-physical-cancel]')) { resetPhysical(); return render(); }
     const pick = tg.closest<HTMLElement>('[data-physical-pick]')?.dataset.physicalPick;
-    if (pick !== undefined) { readPhysical(); phys.picking = +pick; phys.request++; return render(); }
+    if (pick !== undefined) { if(phys.busy)return;readPhysical(); phys.picking = +pick; phys.request++; return render(); }
     const removeVia = tg.closest<HTMLElement>('[data-physical-drop-anchor]')?.dataset.physicalDropAnchor;
-    if (removeVia !== undefined) { readPhysical(); phys.anchors.splice(+removeVia, 1); phys.candidates = []; phys.chosen = -1; phys.picking = -1; hooks.physicalClear(); return render(); }
-    if (tg.closest('[data-physical-via]')) { readPhysical(); phys.anchors.splice(phys.anchors.length - 1, 0, null); phys.candidates = []; phys.chosen = -1; hooks.physicalClear(); return render(); }
+    if (removeVia !== undefined) { readPhysical(); phys.anchors.splice(+removeVia, 1); phys.picking = -1; return render(); }
+    if (tg.closest('[data-physical-via]')) { readPhysical(); phys.anchors.splice(phys.anchors.length - 1, 0, null); return render(); }
     if (tg.closest('[data-physical-find]')) {
       readPhysical(); if (phys.anchors.some((v) => !v)) return;
-      phys.candidates = []; phys.chosen = -1; phys.picking = -1; hooks.physicalClear();
+      phys.picking = -1;
       return physicalRequest('physicalCandidates', { anchors: phys.anchors });
     }
     const choice = tg.closest<HTMLElement>('[data-physical-choice]')?.dataset.physicalChoice;
-    if (choice !== undefined) { readPhysical(); choosePhysical(+choice); return render(); }
+    if (choice !== undefined) { readPhysical(); if(phys.busy)return;const i=+choice;if(phys.chosen.has(i))phys.chosen.delete(i);else if(phys.chosen.size<30)phys.chosen.add(i);return combineSelection(); }
+    if(tg.closest('[data-physical-select-all]')){readPhysical();if(phys.busy)return;phys.chosen=new Set(phys.candidates.slice(0,30).map((_,i)=>i));return combineSelection();}
+    if(tg.closest('[data-physical-add-path]')){if(phys.busy)return;readPhysical();phys.reselect=true;phys.anchors=[null,null];return render();}
     const run = tg.closest<HTMLElement>('[data-physical-run]')?.dataset.physicalRun;
-    if (run !== undefined) { readPhysical(); const id=Number(run); if (phys.candidates[phys.chosen]?.matches.some(r=>r.ref.id===id)) physicalRequest('physicalRun', { run:id }); return; }
-    if (tg.closest('[data-physical-preview-section]')) { const p = phys.candidates[phys.chosen]; if (p) hooks.physicalPreview(p.geometry, 'section'); return; }
+    if (run !== undefined) { readPhysical(); const id=Number(run); if (phys.combined?.matches.some(r=>r.ref.id===id)) physicalRequest('physicalRun', { run:id }); return; }
+    if (tg.closest('[data-physical-preview-section]')) { const p = phys.combined; if (p) hooks.physicalPreview(p.geometry, 'section'); return; }
     const swatch=tg.closest<HTMLElement>('[data-line-color]')?.dataset.lineColor;
     if(swatch){readPhysical();phys.color=swatch;return render();}
     if (tg.closest('[data-physical-save]')) {
-      readPhysical(); const candidate = phys.candidates[phys.chosen];
+      readPhysical(); const candidate = phys.combined;
       if (phys.color&&!/^#[0-9a-f]{6}$/i.test(phys.color)){el.querySelector<HTMLInputElement>('[data-physical-color]')?.reportValidity();return;}
       if ((phys.track&&!candidate) || (!phys.track&&phys.whole.size<2) || !phys.name.trim()) { el.querySelector<HTMLInputElement>('[data-physical-name]')?.focus(); return; }
-      await store.saveDefinition({id:phys.id??undefined,name:phys.name,ids:[...phys.whole],...(phys.track&&candidate?{corridor:{mode:phys.mode as RailMode,operatorId:phys.operatorId,...(phys.color?{color:phys.color}:{}),path:candidate.path,members:[...phys.members.values(),...phys.unmatched]}}:{})},'ed');
+      await store.saveDefinition({id:phys.id??undefined,name:phys.name,ids:[...phys.whole],...(phys.track&&candidate?{corridor:{mode:phys.mode as RailMode,operatorId:phys.operatorId,...(phys.color?{color:phys.color}:{}),path:selectedPaths()[0].path,...(selectedPaths().length>1||selectedPaths()[0].sourceId!==undefined||selectedPaths()[0].direction!==undefined?{paths:selectedPaths()}:{}),members:[...phys.members.values(),...phys.unmatched]}}:{})},'ed');
       resetPhysical(); return render();
     }
     if (tg.closest('[data-physical-remove]') && phys.id) {
@@ -765,7 +773,7 @@ export function createContextEditor(store: ContextStore, hooks: { flyTo: (x: num
     if (tg.matches('[data-q]')) { st.q = tg.value; const pos = tg.selectionStart; render(); const q = el.querySelector('[data-q]') as HTMLInputElement; q.focus(); q.setSelectionRange(pos, pos); return; }
     if (tg.matches('[data-physical-name]')) { phys.name = tg.value; return; }
     if(tg.matches('[data-physical-color]')){phys.color=tg.value.trim();for(const sw of el.querySelectorAll<HTMLElement>('[data-line-color]'))sw.setAttribute('aria-pressed',String(sw.dataset.lineColor===phys.color.toLowerCase()));return;}
-    if (tg.matches('[data-physical-grade]')) { for(const m of groupMembers(phys.candidates[phys.chosen]?.matches??[],phys.members,tg.dataset.physicalGrade!))m.grade=tg.value; return; }
+    if (tg.matches('[data-physical-grade]')) { for(const m of groupMembers(phys.combined?.matches??[],phys.members,tg.dataset.physicalGrade!))m.grade=tg.value; return; }
     const box = tg.closest('[data-rule]') as HTMLElement | null;
     if (box) { const r = ruleFromEditor(box); box.querySelector('.re-samples')!.innerHTML = [3, 10, 20, 40].map((km) => `<span><small>${km} km</small>${esc(fmtMoney(fareFor({ ...r, tiers: r.tiers.filter((x) => x.everyKm > 0) }, km), cur()))}</span>`).join(''); }
   });
@@ -773,17 +781,17 @@ export function createContextEditor(store: ContextStore, hooks: { flyTo: (x: num
     const tg = e.target as HTMLInputElement, c = store.ctx;
     if (!c) return;
     if(tg.matches('[data-line-track]')){readPhysical();phys.track=!tg.checked;return render();}
-    if(tg.matches('[data-whole-service]')){readPhysical();const id=Number(tg.dataset.wholeService);if(tg.checked)phys.whole.add(id);else phys.whole.delete(id);const btn=el.querySelector<HTMLButtonElement>('[data-physical-save]');if(btn)btn.disabled=phys.track?!phys.candidates[phys.chosen]:phys.whole.size<2;updatePalette();return;}
+    if(tg.matches('[data-whole-service]')){readPhysical();const id=Number(tg.dataset.wholeService);if(tg.checked)phys.whole.add(id);else phys.whole.delete(id);const btn=el.querySelector<HTMLButtonElement>('[data-physical-save]');if(btn)btn.disabled=phys.track?!phys.combined:phys.whole.size<2;updatePalette();return;}
     if (tg.matches('[data-physical-mode]')) {
-      readPhysical(); phys.mode = tg.value; phys.whole.clear(); if(!RAIL_MODES.includes(phys.mode as RailMode))phys.track=false;phys.anchors = [null, null]; phys.candidates = []; phys.chosen = -1; phys.picking = -1; hooks.physicalClear(); return render();
+      readPhysical(); phys.request++;phys.busy=false;phys.error=false;hooks.physicalClear();phys.mode = tg.value; phys.whole.clear();phys.candidates=[];phys.chosen.clear();phys.combined=null;phys.members.clear();phys.history.clear(); if(!RAIL_MODES.includes(phys.mode as RailMode))phys.track=false;phys.anchors = [null, null]; phys.picking = -1; return render();
     }
     if (tg.matches('[data-physical-operator]')) { phys.operatorId = tg.value || null; return; }
     if (tg.matches('[data-physical-anchor]')) {
       readPhysical(); const i = +tg.dataset.physicalAnchor!;
       if (tg.value !== 'track') phys.anchors[i] = tg.value === '' ? null : { station: +tg.value };
-      phys.candidates = []; phys.chosen = -1; phys.picking = -1; hooks.physicalClear(); return render();
+      phys.picking = -1; return render();
     }
-    if (tg.matches('[data-physical-member]')) { for(const m of groupMembers(phys.candidates[phys.chosen]?.matches??[],phys.members,tg.dataset.physicalMember!))m.enabled=tg.checked; tg.indeterminate=false; updatePalette(); return; }
+    if (tg.matches('[data-physical-member]')) { for(const m of groupMembers(phys.combined?.matches??[],phys.members,tg.dataset.physicalMember!))m.enabled=tg.checked; tg.indeterminate=false; updatePalette(); return; }
     if (tg.matches('[data-line-op]')) {
       const id = +tg.dataset.lineOp!;
       st.editing = ''; await store.assignOperator(id, tg.value || null, 'ed'); render();
@@ -880,12 +888,26 @@ export function createContextEditor(store: ContextStore, hooks: { flyTo: (x: num
   function close() { resetPhysical(); el.hidden = true; st.editing = ''; renderedTab = null; sheet.hide(); }
   return { open, close, isOpen: () => !el.hidden, refresh: () => { if (!el.hidden) render(); },
     pickPhysical(point: XY) { if (el.hidden || st.tab !== 'physical' || phys.picking < 0) return false; physicalRequest('physicalPick', { point }); return true; },
-    onPhysicalMessage(m: { id: number; action: string; error?: boolean; candidates?: PhysicalCandidate[]; anchor?: { anchor: RailAnchor; distance: number }; geometry?: XY[][] }) {
+    onPhysicalMessage(m: { id: number; action: string; error?: boolean; candidates?: PhysicalCandidate[]; anchor?: { anchor: RailAnchor; distance: number }; geometry?: XY[][]; combined?:PhysicalCandidate|null }) {
       if (el.hidden || st.tab !== 'physical' || m.id !== phys.request || m.action !== phys.action) return;
       phys.busy = false;
-      if (m.action === 'physicalPick') { if (m.anchor && phys.picking >= 0) { phys.anchors[phys.picking] = m.anchor.anchor; phys.picking = -1; phys.candidates = []; phys.chosen = -1; } else phys.error = true; }
+      if (m.action === 'physicalPick') { if (m.anchor && phys.picking >= 0) { phys.anchors[phys.picking] = m.anchor.anchor; phys.picking = -1; } else phys.error = true; }
       else if (m.action === 'physicalRun') { if (m.geometry?.length) hooks.physicalPreview(m.geometry, 'service'); }
-      else { phys.candidates = m.candidates ?? []; if (phys.candidates.length) choosePhysical(0, phys.id ? store.ctx?.physicalLines.find((l) => l.id === phys.id)?.members ?? [] : []); else phys.error = true; }
+      else if(m.action==='physicalInspect'){
+        if(m.combined&&m.candidates?.length&&m.candidates.every(Boolean)){
+          phys.candidates=m.candidates;phys.chosen=new Set(phys.candidates.map((_,i)=>i));applyCombined(m.combined,[...phys.history.values()]);
+        }else phys.error=true;
+      }else if(m.action==='physicalCombine'){
+        if(m.combined)applyCombined(m.combined);else phys.error=true;
+      }else{
+        const incoming=m.candidates??[];
+        if(!incoming.length)phys.error=true;
+        else{
+          const wasEmpty=!phys.candidates.length;
+          for(const item of incoming)if(phys.candidates.length<30&&!phys.candidates.some(c=>JSON.stringify(c.path)===JSON.stringify(item.path)))phys.candidates.push(item);
+          if(wasEmpty&&phys.candidates.length){phys.chosen.add(0);return combineSelection();}
+        }
+      }
       if (m.error) phys.error = true;
       render();
     },

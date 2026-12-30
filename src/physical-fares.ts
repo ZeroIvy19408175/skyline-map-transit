@@ -1,3 +1,4 @@
+import { physicalPaths, physicalSlices } from './physical-lines';
 import type { Leg } from './router';
 import type { PhysicalLine, PhysicalMember, TrackSlice } from './physical-lines';
 
@@ -19,7 +20,8 @@ export function stationThroatOverlap(leg:Leg,line:PhysicalLine,member:PhysicalMe
   const pieces=leg.physicalPieces, stops=leg.stopIds, hops=leg.hopIndices;
   if(!pieces?.length||!stops?.length||!hops?.length||member.stations?.length!==1||!member.pieces?.length||!line.path.length)return false;
   const tol=.05;
-  const terminal=[{s:line.path[0],offset:line.path[0].from},{s:line.path.at(-1)!,offset:line.path.at(-1)!.to}];
+  const terminal=physicalPaths(line).flatMap(({path})=>[{s:path[0],offset:path[0].from},{s:path.at(-1)!,offset:path.at(-1)!.to}]);
+  const corridor=physicalSlices(line);
   for(const atStart of [true,false]){
     const endpoint=atStart?stops[0]:stops.at(-1),hop=atStart?hops[0]:hops.at(-1);
     if(member.stations[0]!==endpoint||!member.pieces.every(p=>p.hop===hop))continue;
@@ -33,7 +35,7 @@ export function stationThroatOverlap(leg:Leg,line:PhysicalLine,member:PhysicalMe
       if(span<=eps)continue;
       for(const m of member.pieces.filter(m=>m.hop===p.hop&&m.piece===p.piece)){
         const inter=overlap(p.slice,m.slice);if(!inter)continue;
-        for(const q of line.path){
+        for(const q of corridor){
           const common=overlap(q,m.slice);if(!common)continue;
           const lo=Math.max(inter[0],common[0]),hi=Math.min(inter[1],common[1]);if(hi-lo<=eps)continue;
           const from=p.slice.to>p.slice.from?lo:hi,to=p.slice.to>p.slice.from?hi:lo;
@@ -60,6 +62,7 @@ export function sectionParts(leg: Leg, lines: PhysicalLine[]): SectionPart[] {
   if (!leg.line || !leg.physicalPieces?.length) return fallback();
   const candidates = lines.filter((l) => l.mode === leg.line!.mode).flatMap((l) => l.members.filter((m) => m.enabled && m.ref.id === leg.line!.id && m.ref.mode === leg.line!.mode && m.pieces?.length&&!stationThroatOverlap(leg,l,m)).map((m) => ({ l, m })));
   if (!candidates.length) return fallback();
+  const corridors=new Map(lines.map(l=>[l,physicalSlices(l)]));
   const total = leg.physicalPieces.reduce((a, p) => a + p.length, 0), result: SectionPart[] = [];
   if (!(total > 0)) return fallback();
   const hopLengths=new Map<number,number>();
@@ -73,7 +76,7 @@ export function sectionParts(leg: Leg, lines: PhysicalLine[]): SectionPart[] {
     const hits = candidates.flatMap(({ l, m }) => m.pieces!.filter((q) => q.hop === p.hop && q.piece === p.piece).flatMap((q) => {
       const match = overlap(s, q.slice);
       if (!match) return [];
-      return l.path.flatMap((k) => {
+      return corridors.get(l)!.flatMap((k) => {
         const shared = overlap(k, q.slice);
         if (!shared) return [];
         const lo = Math.max(match[0], shared[0]), hi = Math.min(match[1], shared[1]);

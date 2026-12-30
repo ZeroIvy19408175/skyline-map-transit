@@ -1,5 +1,5 @@
 import type { FC } from './build';
-import type { PhysicalLine, TrackSlice } from './physical-lines';
+import { physicalSlices, type PhysicalLine, type TrackSlice } from './physical-lines';
 import { fromLngLat, type XY } from './geo';
 import { tone } from './schematic-render';
 type Feature=FC['features'][number];
@@ -46,7 +46,7 @@ export function transitStrokes(source:FC,groups:VisualGroup[],physical:PhysicalL
  const groupOf=new Map<number,VisualGroup>();for(const group of groups)for(const id of group.lines)if(!groupOf.has(id))groupOf.set(id,group);
  const corridors=new Map<number,Corridor[]>();
  for(const p of physical){
-  const pathBy=new Map<number,TrackSlice[]>();for(const s of p.path){const xs=pathBy.get(s.id)??[];xs.push(s);pathBy.set(s.id,xs);}
+  const pathBy=new Map<number,TrackSlice[]>();for(const s of physicalSlices(p)){const xs=pathBy.get(s.id)??[];xs.push(s);pathBy.set(s.id,xs);}
   const bySeg=new Map<number,Corridor>();
   for(const m of p.members)if(m.enabled)for(const piece of m.pieces??[]){const s=piece.slice;
    for(const path of pathBy.get(s.id)??[]){if(path.a!==s.a||path.b!==s.b)continue;const a=Math.max(lo(path),lo(s)),b=Math.min(hi(path),hi(s));if(b-a<=eps)continue;

@@ -53,7 +53,7 @@ assert.deepEqual(sanitizeContext({ format: 'skyline-atlas-context' }, 'Test').ph
 console.log('physical line checks passed');
 import { sectionParts } from '../src/physical-fares';
 import { journeyFare } from '../src/context';
-import type { PhysicalLine } from '../src/physical-lines';
+import type { PhysicalLine, PhysicalMember } from '../src/physical-lines';
 import type { Leg } from '../src/router';
 
 const section = (id: string, name: string, operatorId: string, track: number): PhysicalLine => {
@@ -157,4 +157,43 @@ console.log('station operator icon and fixed left-of-name checks passed');
   const split=new PhysicalNetwork({...f,segs:zs.filter(s=>s.id!==302)});
   assert.equal(split.candidates('train',anchors).length,0,'coincident but unconnected nodes stay separate');
   console.log('explicit zero-length connector: exact path only, no selection or distance, opposite direction retained; coincident unconnected tracks still separate');
+}
+
+// Named corridor with separately ordered asymmetric service paths. The union
+// participates in rendering and fares but cannot replace an actual path.
+{
+  const paths=[{path:main.path,sourceId:1,direction:'forward' as const},{path:via.find(c=>c.path.map(p=>p.id).join()==='102,103')!.path,sourceId:2,direction:'forward' as const},{path:reverse.find(c=>c.path.map(p=>p.id).join()==='101,100')!.path,sourceId:1,direction:'reverse' as const}];
+  const all=n.combine('train',paths)!;
+  assert.ok(all);
+  assert.equal(new Set(all.path.map(s=>s.id)).size,4);
+  assert.ok(Math.abs(all.distance-(main.distance+Math.hypot(1000,500)*2))<1e-6);
+  assert.deepEqual([1,2], [...new Set(all.matches.filter(m=>m.ref.id===1||m.ref.id===2).map(m=>m.ref.id))].sort());
+  assert.ok(all.matches.some(m=>m.ref.id===1&&Math.abs(m.coverage-main.distance/all.distance)<1e-6));
+  assert.equal(n.combine('train',[paths[0]])!.distance,main.distance);
+  assert.equal(n.combine('train',[paths[0],paths[2]])!.distance,main.distance,'reverse of same alignment counts once');
+  const corridor:PhysicalLine={id:'parallel',name:'Parallel',mode:'train',operatorId:'x',path:paths[0].path,paths,members:all.matches.map(m=>({key:m.key,ref:m.ref,enabled:true,grade:'Local',stations:m.stations,pieces:m.pieces.map((q,i)=>({hop:q.hop,piece:q.piece,slice:m.slices[i]}))}))};
+  const c=sanitizeContext({format:'skyline-atlas-context',operators:[{id:'x',name:'X',rule}],physicalLines:[corridor]},'Test');
+  assert.deepEqual(c.physicalLines[0].paths,paths);
+  assert.deepEqual(c.physicalLines[0].path,paths[0].path);
+  assert.equal(sectionParts(leg,[corridor]).reduce((sum,p)=>sum+p.distance,0),leg.dist);
+  assert.equal(priced([corridor]).total,150);
+  assert.equal(n.combine('train',[paths[0],paths[2]])!.distance,main.distance,'deselect alternate removes only its independent route');
+  assert.equal(n.combine('train',[{path:[...paths[0].path,...paths[1].path]}]),null,'flattening independently ordered paths would fail');
+  console.log('multi-path corridor: separate ordered paths and reverse provenance persist, exact union distance and single fare verified');
+}
+
+import {reconcilePhysicalRanges} from '../src/physical-range-groups';
+{
+ const range=main.matches.find(r=>r.ref.id===1&&r.pieces.length>0)!;
+ const one={...range,slices:[{...range.slices[0],from:0,to:1}],pieces:[{...range.pieces[0],from:0,to:1}],pieceStops:[{from:11,to:12}],pieceLengths:[1000],stations:[11,12],distance:1000,key:'union'};
+ const original=(key:string,from:number,to:number,enabled:boolean,grade:string):PhysicalMember=>({key,ref:one.ref,enabled,grade,pieces:[{hop:one.pieces[0].hop,piece:one.pieces[0].piece,slice:{...one.slices[0],from,to}}]});
+ const previous=[original('a',0,.4,true,'Rapid'),original('b',.4,1,false,'Local')];
+ const merged=reconcilePhysicalRanges([one],1000,previous,[]);
+ assert.deepEqual([...merged.members.values()].map(m=>[m.enabled,m.grade,m.pieces?.[0].slice.from,m.pieces?.[0].slice.to,m.stations]),[[true,'Rapid',0,.4,[11]],[false,'Local',.4,1,[12]]]);
+ const reopened=reconcilePhysicalRanges([one],1000,[...merged.members.values()],[]);
+ assert.deepEqual([...reopened.members.values()],[...merged.members.values()]);
+ assert.equal(merged.ranges.reduce((n,r)=>n+r.distance,0),1000);
+ const changed=reconcilePhysicalRanges([one],1000,[{...previous[0],grade:'Express'},previous[1]],previous);
+ assert.equal([...changed.members.values()][0].grade,'Express','current choice takes priority over stale history');
+ console.log('mixed imported grade and enable boundaries persist after union and reopen, station endpoints remain exact');
 }

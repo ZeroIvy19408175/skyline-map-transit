@@ -9,7 +9,7 @@
 // A new kind of context is a new list with its own ref + matcher.
 import { locale } from './i18n';
 import type { ServiceGroup, ServicePattern } from './service-groups';
-import { RAIL_MODES, type PhysicalLine, type TrackSlice, type PhysicalMember, type RailMode } from './physical-lines';
+import { RAIL_MODES, type PhysicalLine, type PhysicalPath, type TrackSlice, type PhysicalMember, type RailMode } from './physical-lines';
 
 export interface Currency { code: string; symbol: string; decimals: number; position: 'before' | 'after'; space: boolean }
 /** +amount for every started `everyKm` beyond the previous threshold, up to `uptoKm` (null = no limit) */
@@ -307,6 +307,19 @@ export function sanitizeContext(v: any, city: string): CityContext {
     if (!/^[a-zA-Z0-9_-]{1,64}$/.test(id) || !name || !mode || physicalIds.has(id) || !Array.isArray(entry.path) || !entry.path.length || entry.path.length > 10000) continue;
     const path: TrackSlice[] = entry.path.flatMap((s: any) => [s?.id, s?.a, s?.b].every(Number.isSafeInteger) && [s?.from, s?.to].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1) && Math.abs(s.from - s.to) > 1e-6 ? [{ id: s.id, a: s.a, b: s.b, from: s.from, to: s.to }] : []);
     if (path.length !== entry.path.length) continue;
+    const paths:PhysicalPath[]=[];
+    if(Array.isArray(entry.paths)){
+      if(!entry.paths.length||entry.paths.length>30)continue;
+      const seenPaths=new Set<string>();
+      for(const item of entry.paths){
+        if(!Array.isArray(item?.path)||!item.path.length||item.path.length>10000)break;
+        const parsed:TrackSlice[]=item.path.flatMap((s:any)=>[s?.id,s?.a,s?.b].every(Number.isSafeInteger)&&[s?.from,s?.to].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=1)&&Math.abs(s.from-s.to)>1e-6?[{id:s.id,a:s.a,b:s.b,from:s.from,to:s.to}]:[]);
+        if(parsed.length!==item.path.length)break;
+        const key=JSON.stringify(parsed);if(seenPaths.has(key))break;seenPaths.add(key);
+        paths.push({path:parsed,...(Number.isSafeInteger(item.sourceId)?{sourceId:item.sourceId}:{}),...(item.direction==='forward'||item.direction==='reverse'?{direction:item.direction}:{})});
+      }
+      if(paths.length!==entry.paths.length||JSON.stringify(paths[0].path)!==JSON.stringify(path))continue;
+    }
     const memberKeys = new Set<string>(), members: PhysicalMember[] = [];
     if (Array.isArray(entry.members)) for (const m of entry.members.slice(0, 10000)) {
       const key = str(m?.key, 250), ref = lineRef(m?.ref);
@@ -318,7 +331,7 @@ export function sanitizeContext(v: any, city: string): CityContext {
       members.push({ key, ref, enabled: m.enabled === true, grade: str(m.grade).trim(), ...(pieces.length && pieces.length === m.pieces.length ? { pieces } : {}), ...(Array.isArray(m.stations) ? { stations: [...new Set<number>(m.stations.slice(0, 10000).filter(Number.isSafeInteger))] } : {}) }); memberKeys.add(key);
     }
     physicalIds.add(id);
-    out.physicalLines.push({ id, name, mode, operatorId: operatorIds.has(entry.operatorId) ? entry.operatorId : null, ...(/^#[0-9a-f]{6}$/i.test(entry.color??'')?{color:entry.color}:{}), path, members });
+    out.physicalLines.push({ id, name, mode, operatorId: operatorIds.has(entry.operatorId) ? entry.operatorId : null, ...(/^#[0-9a-f]{6}$/i.test(entry.color??'')?{color:entry.color}:{}), path, ...(paths.length?{paths}:{}), members });
   }
   const t = v.transfer && typeof v.transfer === 'object' ? v.transfer : {};
   const legacy = (mode: unknown): LegacyTransferMode => mode === 'max' || mode === 'integrated' ? mode : 'separate';

@@ -164,14 +164,15 @@ self.onmessage = async (e: MessageEvent) => {
       const df = built.districtField;
       drawnWays = new Map([...oneway.dir].filter(([id]) => oneway.source.get(id) !== 'prior'));
       self.postMessage({ type: 'city', city: built, kept }, { transfer: [built.dem.surface.buffer, ...(df ? [df.l1.buffer, df.d1.buffer, df.l2.buffer, df.d2.buffer, df.land.buffer] : [])] });
-    } else if (msg.type === 'physicalCandidates' || msg.type === 'physicalInspect' || msg.type === 'physicalPick' || msg.type === 'physicalRun') {
+    } else if (msg.type === 'physicalCandidates' || msg.type === 'physicalInspect' || msg.type === 'physicalCombine' || msg.type === 'physicalPick' || msg.type === 'physicalRun') {
       try {
         const mode = RAIL_MODES.find((m) => m === msg.mode);
-        const candidates = physical && mode ? msg.type === 'physicalCandidates' && Array.isArray(msg.anchors) ? physical.candidates(mode, msg.anchors) :
-          msg.type === 'physicalInspect' && Array.isArray(msg.path) ? [physical.inspect(mode, msg.path)].filter(Boolean) : undefined : undefined;
+        const candidates = physical && mode ? msg.type === 'physicalCandidates' && Array.isArray(msg.anchors) ? physical.candidatePaths(mode, msg.anchors) :
+          msg.type === 'physicalInspect' && Array.isArray(msg.paths) ? msg.paths.map((p:any)=>{const c=physical!.inspect(mode,p.path);return c?{...c,sourceId:p.sourceId,direction:p.direction}:null;}) : undefined : undefined;
+        const combined=physical&&mode&&(msg.type==='physicalCombine'||msg.type==='physicalInspect')&&Array.isArray(msg.paths)?physical.combine(mode,msg.paths):undefined;
         const anchor = physical && mode && msg.type === 'physicalPick' && Array.isArray(msg.point) ? physical.pick(mode, msg.point) : null;
         const geometry = physical && msg.type === 'physicalRun' && Number.isSafeInteger(msg.run) ? physical.runGeometry(msg.run) : undefined;
-        self.postMessage({ type: 'physicalResult', id: msg.id, action: msg.type, candidates, anchor, geometry });
+        self.postMessage({ type: 'physicalResult', id: msg.id, action: msg.type, candidates, combined, anchor, geometry });
       } catch { self.postMessage({ type: 'physicalResult', id: msg.id, action: msg.type, error: true }); }
     } else if (msg.type === 'route') {
       // a trip through stops (points: start, stops…, destination) or, as before, just from and to
