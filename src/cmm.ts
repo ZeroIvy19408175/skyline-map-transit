@@ -288,12 +288,12 @@ export interface LegResult { path: number[] | null; why?: 'no network' | 'stop o
  * (in the lanes' directions, Invert applied), from the segment the first stop is on to the one the second stop is on.
  * Same shape as an exported path: segment ids, starting and ending with the stops' own segments.
  */
-export function rebuildLeg(city: Pick<CityData, 'nodes' | 'segs' | 'segTypes'>, invert: Set<number>, kind: string, a: Vec3, b: Vec3, ctx = legContext(city, invert, kind)): LegResult {
+export function rebuildLeg(city: Pick<CityData, 'nodes' | 'segs' | 'segTypes'>, invert: Set<number>, kind: string, a: Vec3, b: Vec3, ctx = legContext(city, invert, kind), anchors?: [CSeg, CSeg]): LegResult {
   if (!ctx) return { path: null, why: 'no network' };
   if (atEdge(a) || atEdge(b)) return { path: null, why: 'outside connection' };
   const near = (p: Vec3) => { let best: { s: CSeg; d: number } | null = null; for (const s of ctx.segs) { const d = distTo(p, s.pts); if (!best || d < best.d) best = { s, d }; } return best && best.d <= LEG.snap ? best.s : null; };
-  const s0 = near(a), s1 = near(b);
-  if (!s0 || !s1) return { path: null, why: 'stop off network' };
+  const s0 = anchors?.[0] ?? near(a), s1 = anchors?.[1] ?? near(b);
+  if (!s0 || !s1 || !ctx.ways.has(s0.id) || !ctx.ways.has(s1.id) || distTo(a, s0.pts) > LEG.snap || distTo(b, s1.pts) > LEG.snap) return { path: null, why: 'stop off network' };
   const ways = (s: CSeg) => ctx.ways.get(s.id)!; // bit 1: sn→en, bit 2: en→sn
   // both stops on one segment: the direct hop only where the segment may be driven that way; otherwise (a one-way
   // segment, stops in the wrong order) the search below has to leave it and come back round into it

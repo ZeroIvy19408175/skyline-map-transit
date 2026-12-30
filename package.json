@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "local": "tsx local/cli.ts",
     "typecheck": "tsc",
-    "check": "tsx src/geo.check.ts && tsx src/context.check.ts && tsx src/findfile.check.ts && tsx src/sides.check.ts && tsx src/line-groups.check.ts && tsx src/transit-highlight.check.ts && tsx src/ride-display.check.ts && tsx src/station-throat.check.ts && tsx tools/through-check.ts && tsx tools/physical-check.ts && tsx tools/service-timetable-check.ts && tsx tools/physical-range-groups-check.ts",
+    "check": "tsx src/geo.check.ts && tsx src/context.check.ts && tsx src/findfile.check.ts && tsx src/sides.check.ts && tsx src/line-groups.check.ts && tsx src/transit-highlight.check.ts && tsx src/ride-display.check.ts && tsx src/station-throat.check.ts && tsx tools/through-check.ts && tsx tools/physical-check.ts && tsx tools/service-timetable-check.ts && tsx tools/physical-range-groups-check.ts && tsx src/csl-transit.check.ts",
     "check:oneway": "tsx tools/oneway-check.ts",
     "deploy": "VITE_SEND_TO_PHONE=1 VITE_ACCOUNTS=1 npm run build && wrangler deploy -c wrangler.relay.jsonc",
     "check:access": "tsx tools/access-check.ts",

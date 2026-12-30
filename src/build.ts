@@ -634,7 +634,7 @@ export function buildCity(city: CityData, progress: (msg: string) => void = () =
   const routeSegs = new Map<string, number[]>();
   /** legs whose path the file doesn't have and the reader rebuilt from the network (.cmm): drawn as estimated */
   const inferredLeg = new Set<string>();
-  for (const s of city.segs) if (s.path) { routeSegs.set(s.sn + ',' + s.en, s.path); if (city.extras?.inferredLegs?.has(s.id)) inferredLeg.add(s.sn + ',' + s.en); }
+  for (const s of city.segs) if (s.path) { routeSegs.set(s.sn + ',' + s.en, s.path); if (s.pathRepair === 'estimated' || city.extras?.inferredLegs?.has(s.id)) inferredLeg.add(s.sn + ',' + s.en); }
   const transit: Feature[] = [];
   const lines: BuiltCity['meta']['lines'] = [];
   // slot assignment per road segment so parallel lines sit side by side

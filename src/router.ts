@@ -275,11 +275,12 @@ export class Router {
     }
 
     // transit lines: hop geometry between consecutive stops from the route segments
-    const routeSegs = new Map<string, number[]>(), inferredLegs = new Set<string>();
+    const routeSegs = new Map<string, number[]>(), inferredLegs = new Set<string>(), unavailable = new Set<string>();
     for (const s of city.segs) if (s.path) {
       const key = s.sn + ',' + s.en;
       routeSegs.set(key, s.path);
-      if (city.extras?.inferredLegs?.has(s.id)) inferredLegs.add(key);
+      if (city.extras?.inferredLegs?.has(s.id) || s.pathRepair === 'estimated') inferredLegs.add(key);
+      if (s.pathRepair === 'unavailable') unavailable.add(key);
     }
     const legs = new Set(city.segs.map(s => s.sn + "," + s.en));
     for (const tr of city.transports) {
@@ -300,7 +301,7 @@ export class Router {
           if (pcs.length) { pcs[0].len = Math.max(1, pcs[0].len - head); const z = pcs[pcs.length - 1]; z.len = Math.max(1, z.len - tail); }
           return stockHop(pcs,{name:tr.name,mode}) ?? (hopTime(pcs, mode) || L / 8);
         };
-        const gap = joined && !legs.has(a + ',' + b);
+        const gap = unavailable.has(key) || joined && !legs.has(key);
         return { pts, len: L, time: timeOf(), segs: segs.map((q) => q.id), exact: path.length > 0 && path.length === segs.length && !inferredLegs.has(key), timeOf, ...(gap && { gap, x: true }) };
       });
       this.lines.push({ id: tr.id, name: tr.name, color: '#' + tr.color.map((v) => v.toString(16).padStart(2, '0')).join(''), mode, stops: tr.stops, hops });

@@ -3,6 +3,7 @@
 // is several times faster than DOMParser and needs far less memory.
 
 import { FormatError } from './vellummap';
+import { repairCslRailPaths } from './csl-transit';
 
 export interface Vec3 { x: number; y: number; z: number }
 
@@ -15,6 +16,8 @@ export interface CNode {
 export interface CSeg {
   id: number; sn: number; en: number; icls: string; width: number;
   name: string; customName: string; pts: Vec3[]; path: number[] | null;
+  /** CSLMapView returned an invalid rail path: rebuilt estimate, or unavailable. */
+  pathRepair?: 'estimated' | 'unavailable';
 }
 
 export interface CBuilding { id: number; name: string; /** name the player gave in game */ myname: string; srv: string; subsrv: string; icls: string;
@@ -329,5 +332,7 @@ export function parseCity(xml: string, progress: (msg: string) => void = () => {
     for (let x = 0; x < forestSize && x < vals.length; x++) forest[y * forestSize + x] = +vals[x] | 0;
   });
 
-  return { name, generated, seaLevel, nodes, segs, buildings, segTypes, districts, parks, transports, height, water, terrainSize, forest, forestSize };
+  const city = { name, generated, seaLevel, nodes, segs, buildings, segTypes, districts, parks, transports, height, water, terrainSize, forest, forestSize };
+  repairCslRailPaths(city);
+  return city;
 }
