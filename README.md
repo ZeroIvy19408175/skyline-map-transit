@@ -17,7 +17,7 @@ This independent AGPL derivative of [hjun1052/skyline-map](https://github.com/hj
 
 - Multi-path physical lines, including separate directional tracks and passing loops.
 - Import validation and estimated reconstruction of malformed rail paths.
-- Support for expanded CitizenUnit saves and optional local-only CRP extraction to lazy simulation caches. To extract locally, run `node --import tsx tools/crp-local-extract.ts MAP.cslmap.gz SAVE.crp OUTPUT_DIR`; set the output directory to `~/Library/Caches/skyline-map-local` for local Vite use. Do not upload raw saves or cache sidecars.
+- Support for expanded CitizenUnit saves and optional local-only CRP extraction to lazy simulation caches. To extract locally, run `node --import tsx tools/crp-local-extract.ts MAP.cslmap.gz SAVE.crp OUTPUT_DIR`; use `"$HOME/Library/Caches/skyline-map-local/current"` as the output directory on macOS for local Vite use, then select **Load local CRP cache** from City data while the matching map is open. Do not upload raw saves or cache sidecars.
 - Uses the existing text departure view; copied third-party display templates are not included.
 
 ## What it does
