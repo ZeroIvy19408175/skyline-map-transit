@@ -1512,6 +1512,8 @@ export const RU: Record<string, string> = {
   "Read": "Читать",
   "Select multiple track routes, including either direction.": "Выберите несколько путей, включая оба направления.",
   "Add another path": "Добавить ещё путь",
+  "Load local CRP cache": "Загрузить локальный кеш CRP",
+  "Local CRP cache unavailable": "Локальный кеш CRP недоступен",
   "Select all": "Выбрать всё",
   "We have terms of use now": "У нас появились условия использования",
   "I am at least 14 years old": "Мне есть 14 лет",

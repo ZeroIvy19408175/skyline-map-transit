@@ -4,6 +4,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { findFolders } from './local/folders';
 import { localHandler } from './local/handler';
+import { crpCacheHandler } from './local/crp-cache';
 
 // Folder CSLMapView writes exports to. Override with CSLMAP_DIR=/path npm run dev
 // GitHub stars of the repo, fetched by the deploy workflow (GH_STARS); 0 when unknown (local builds)
@@ -77,7 +78,7 @@ function showcaseShots(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [localMaps(), localModels(), showcaseShots()],
+  plugins: [localMaps(), localModels(), {name:'local-crp-cache',configureServer:s=>{s.middlewares.use(crpCacheHandler);},configurePreviewServer:s=>{s.middlewares.use(crpCacheHandler);}}, showcaseShots()],
   define: { __GH_STARS__: JSON.stringify(GH_STARS) },
   worker: { format: 'es' },
   build: {

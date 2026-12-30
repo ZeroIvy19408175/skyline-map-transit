@@ -5,7 +5,8 @@ import { SaveData, SaveError, section, endSection } from './reader';
 import { SaveBuildings, BUILDING_COUNT } from './buildings';
 
 // Array32<Citizen>(1048576u), Array32<CitizenUnit>(524288u), Array16<CitizenInstance>(65536u) (CitizenManager.cs:930-932)
-const NC = 1048576, NU = 524288, NI = 65536;
+const NC = 1048576, NI = 65536;
+const UNIT_CAPACITIES=[524288,1048576] as const;
 
 // Citizen.Flags (Citizen.cs:9) / CitizenUnit.Flags (CitizenUnit.cs:7)
 const C_DEAD = 0x8, C_MOVING_IN = 0x20, C_LOCATION_SHIFT = 19, LOC_VISIT = 2;
@@ -78,6 +79,15 @@ export interface SavePeople {
 export function readOccupancy(sd: SaveData, b: SaveBuildings): { occupancy: BuildingOccupancy; unread: Set<number> } { return readCitizens(sd, b); }
 
 export function readCitizens(sd: SaveData, b: SaveBuildings): { occupancy: BuildingOccupancy; people: SavePeople; unread: Set<number> } {
+  // Modified saves can expand CitizenUnit storage. Prefer the capacity required
+  // by known building pointers; verify each variant with the full section trailer.
+  const expanded=b.citizenUnits.some(u=>u>=UNIT_CAPACITIES[0]);
+  const capacities=expanded?[...UNIT_CAPACITIES].reverse():UNIT_CAPACITIES;
+  let first:unknown;
+  for(const capacity of capacities)try{return readCitizensOf(sd,b,capacity);}catch(err){first??=err;if(!(err instanceof SaveError||err instanceof RangeError))throw err;}
+  throw first;
+}
+function readCitizensOf(sd: SaveData, b: SaveBuildings, NU:number): { occupancy: BuildingOccupancy; people: SavePeople; unread: Set<number> } {
   const sec = section(sd, 'CitizenManager');
   if (!sec) throw new SaveError('corrupt', 'CitizenManager section missing');
   const { s, end } = sec;
@@ -122,6 +132,7 @@ export function readCitizens(sd: SaveData, b: SaveBuildings): { occupancy: Build
   for (let i = 1; i < NI; i++) if (iflags[i]) ni++;
   s.eaU16(ni); // PrefabCollection<CitizenInfo> indices
   const psz = s.u16();
+  if(psz>10000||end!==null&&s.p+psz*3>end)throw new SaveError('corrupt','CitizenManager prefab table exceeds section');
   for (let i = 0; i < psz; i++) s.ustr();
   // performer/racerIndex from 121028; 121028 also had a u16 that 121029 dropped (Deserialize:661)
   const extra = sd.version >= 121029 ? 2 : sd.version >= 121028 ? 4 : 0;

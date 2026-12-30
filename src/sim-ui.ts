@@ -1,3 +1,4 @@
+import {cacheUrl,getLocalCache,type LocalCacheInfo} from './local-crp-cache';
 // City data: an optional Cities: Skylines save (.crp) laid over the open map. The worker reads the save
 // and checks it shows the same city state (sim/validate.ts); this module shows the outcome, the map overlays
 // (traffic, land value, noise, pollution, crime) and the extra rows in the info panels. Values appear only
@@ -177,7 +178,7 @@ export function createSim(map: MLMap, deps: {
   input.onchange = () => { const f = input.files?.[0]; input.value = ''; if (f) void load(f); };
 
   // ---------------------------------------------------------------- loading
-  async function load(f: File) {
+  async function load(f: File,localCache?:LocalCacheInfo) {
     if (!deps.city()) return;
     if (secondGame()) return open(); // no save of the first game belongs to it
     // a new attempt replaces the old data, so a failed load never leaves the previous save's values showing
@@ -189,8 +190,16 @@ export function createSim(map: MLMap, deps: {
       if (id === st.id) { st.busy = false; st.fail = { ok: false, code: 'unreadable', detail: '' }; render(); }
       return;
     }
-    if (id === st.id) deps.worker.postMessage({ type: 'sim', id, buffer: buf }, [buf]); // not when another save or city was opened meanwhile
+    if (id === st.id) deps.worker.postMessage({ type: 'sim', id, buffer: buf, localCache }, [buf]); // not when another save or city was opened meanwhile
   }
+  async function loadLocalCache(){
+    const city=deps.city(),info=await getLocalCache();
+    if(!city||!info){deps.toast(t('Local CRP cache unavailable'));return;}
+    try{const r=await fetch(cacheUrl(info,'save'),{cache:'no-store'});if(!r.ok)throw new Error(r.statusText);
+      const blob=await r.blob();if(city===deps.city())await load(new File([blob],'local-cache.skysave'),info);
+    }catch{deps.toast(t('Local CRP cache unavailable'));}
+  }
+  const localCacheButton=()=>['localhost','127.0.0.1','[::1]'].includes(location.hostname)?'<button class="pill" data-a="local-cache">'+t('Load local CRP cache')+'</button>':'';
   /** .skysave exports waiting for the worker */
   const exports = new Map<number, (b: ArrayBuffer | null) => void>();
   let exportId = 0;
@@ -493,7 +502,7 @@ export function createSim(map: MLMap, deps: {
     const os = detectOS();
     if (secondGame()) return `<p class="sim-lede">${t('This map has no city data. Open the save (.cok) again to add traffic, zones, residents and passengers.')}</p>`;
     return `<p class="sim-lede">${t('Add your save to see traffic, population and transit riders on the map.')}</p>
-      <div class="tl-actions"><button class="pill primary" data-a="pick">${t('Choose a save (.crp)')}</button></div>
+      <div class="tl-actions"><button class="pill primary" data-a="pick">${t('Choose a save (.crp)')}</button>${localCacheButton()}</div>
       <p class="sim-tip">${tip()}</p>
       <p class="sim-note">${t('Saves are in the game\'s Saves folder:')}${(os ? [os] : ['mac', 'windows'] as const).map((o) => `<br><code>${esc(SAVE_DIRS[o])}</code>`).join('')}</p>
       <p class="sim-note">${t('Uploaded only if you share the city.')}</p>`;
@@ -681,7 +690,7 @@ export function createSim(map: MLMap, deps: {
     // a save that only nearly matches says so in full
     return `${near ? status(d) : ''}<details class="sim-save"${open ? ' open' : ''}><summary>${near ? '' : `<svg viewBox="0 0 24 24" role="img" aria-label="${esc(t('Matches this map'))}"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>${esc(date)} · `}<b>${esc(t('Manage save'))}</b></summary>
       ${near ? '' : status(d)}
-      <div class="tl-actions"><button class="pill" data-a="pick">${t('Choose another save')}</button><button class="pill" data-a="export">${t('Export .skysave')}</button><button class="pill" data-a="remove">${t('Remove city data')}</button></div>
+      <div class="tl-actions"><button class="pill" data-a="pick">${t('Choose another save')}</button>${localCacheButton()}<button class="pill" data-a="export">${t('Export .skysave')}</button><button class="pill" data-a="remove">${t('Remove city data')}</button></div>
       <p class="sim-note">${esc(t('A .skysave keeps what Skyline Map uses from this save (and your fares and toll prices) in a small file that opens with this map export.'))}</p>${rulesInfo(d)}</details>`;
   }
   const radios = (cls: string, label: string, of: [View, string][], on: (v: View) => boolean) => of.length < 2 ? '' : `<div class="${cls}" role="radiogroup" aria-label="${esc(label)}">${of.map(([v, name]) => `<button role="radio" aria-checked="${on(v)}" data-view="${v}">${esc(name)}</button>`).join('')}</div>`;
@@ -724,6 +733,7 @@ export function createSim(map: MLMap, deps: {
     const a = (tg.closest('[data-a]') as HTMLElement | null)?.dataset.a;
     if (a === 'close') return close();
     if (a === 'pick') return input.click();
+    if(a==='local-cache'){void loadLocalCache();return;}
     if (a === 'asmap') { const f = st.src; close(); if (f) deps.openMap(f); return; }
     if (a === 'export') {
       void skysave(true).then((b) => {
@@ -1116,6 +1126,7 @@ export function createSim(map: MLMap, deps: {
     settled: async () => { while (st.busy) await new Promise((r) => setTimeout(r, 100)); },
     /** load a save kept from an earlier visit (a .crp or a .skysave) */
     load: (f: File) => load(f),
+    loadLocalCache,
     /** the loaded save as a .skysave, and a file name for it (null when none is loaded) */
     skysave: async (withContext: boolean) => { if (st.now) return null; const b = await skysave(withContext); return b ? { file: skysaveName(), blob: b } : null; },
   };

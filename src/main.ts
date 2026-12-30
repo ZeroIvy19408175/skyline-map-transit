@@ -257,7 +257,7 @@ let pending: { blob: Blob; file: string; save?: Recent['save']; update?: string;
 type Shared = { city: SharedCity } & Omit<import('./skycity').Shared, 'map'>;
 let shared: Shared | null = null, arriving: Shared | null = null;
 /** opening another map: a reload must not bring the sample or a link's city back */
-const dropSample = () => { after = null; const u = new URL(location.href); u.searchParams.delete('sample'); if (LINK.test(u.pathname) || atGallery()) u.pathname = '/'; if (u.href !== location.href) history.replaceState(null, '', u); };
+const dropSample = () => { after = null; const u = new URL(location.href); u.searchParams.delete('sample');u.searchParams.delete('cache'); if (LINK.test(u.pathname) || atGallery()) u.pathname = '/'; if (u.href !== location.href) history.replaceState(null, '', u); };
 // first time a .vellummap is opened: what it carries compared with a .cslmap (unless turned off)
 const VELLUM_NOTICE_OFF = 'atlas:vellumNoticeOff';
 /** Ask before opening a .vellummap; resolves false when cancelled. Other files open straight away. */
@@ -433,7 +433,7 @@ function showCity(city: BuiltCity) {
     if (p.save) void sim.load(new File([p.save.blob], p.save.file)); else kept = stored;
   }
   if (shared?.save) void sim.load(new File([shared.save as BlobPart], 'shared.skysave'));
-  finding = findSave(kept);
+  if(state.currentFile&&new URL(location.href).searchParams.get('cache')==='1')finding=sim.loadLocalCache();else finding = findSave(kept);
   // said once, when the save is opened as a file, and after the word that its city data is in
   if (fresh && city.meta.source?.unnamed) { const u = city.meta.source.unnamed; void finding.then(() => sim.settled()).then(() => { if (state.city === city) toast(numbered(u), { label: t('How to export'), href: `/blog/cities-skylines-city-map${{ ko: '-ko', ru: '-ru' }[getLang() as string] ?? ''}` }); }); }
   if (update) shareOpen({ id: update, go: true });

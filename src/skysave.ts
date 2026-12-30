@@ -57,9 +57,9 @@ export async function mapFingerprint(c: CityData): Promise<string> {
 
 // ------------------------------------------------------------------ packing
 
-type TA = Uint8Array | Int8Array | Uint16Array | Int16Array | Uint32Array | Int32Array | Float32Array | Float64Array;
+type TA = Uint8Array | Int8Array | Uint16Array | Int16Array | Uint32Array | Int32Array | Float32Array | Float64Array | BigUint64Array | BigInt64Array;
 const TYPES: Record<string, { new (b: ArrayBuffer): TA; BYTES_PER_ELEMENT: number }> = {
-  u8: Uint8Array, i8: Int8Array, u16: Uint16Array, i16: Int16Array, u32: Uint32Array, i32: Int32Array, f32: Float32Array, f64: Float64Array,
+  u8: Uint8Array, i8: Int8Array, u16: Uint16Array, i16: Int16Array, u32: Uint32Array, i32: Int32Array, f32: Float32Array, f64: Float64Array, u64: BigUint64Array, i64: BigInt64Array,
 };
 const tag = (a: TA) => Object.keys(TYPES).find((k) => a instanceof TYPES[k])!;
 

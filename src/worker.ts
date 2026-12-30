@@ -20,9 +20,10 @@ import { lineRidersOf } from './sim/riders';
 import { localsOn } from './sim/locals';
 import { haulFlow } from './sim/hauls';
 import { flowOf, followMap, followOf, pickMover, type FollowMap } from './sim/follow';
-import { isSkysave, loadSkysave, makeSkysave } from './skysave';
+import { isSkysave, loadSkysave, makeSkysave, mapFingerprint } from './skysave';
 import { briefOf } from './sim/brief';
 import type { Scenery } from './sim/scenery';
+import {cacheUrl,decodeLocalSidecar,type LocalCacheInfo,type SidecarKind} from './local-crp-cache';
 import { SaveError } from './sim/reader';
 import { loadBytes } from './gunzip';
 import { isCok, readCok } from './cs2save';
@@ -61,6 +62,19 @@ let lastSim: { sim: SimData; city: CityData } | null = null;
 let lastPeople: { people: SimPeople; city: CityData; centres?: Map<number, [number, number]>; hops?: Map<string, number>; follow?: FollowMap } | null = null;
 /** where the loaded save's buildings, roads, props and trees stand, for the street view ('scenery') */
 let lastScenery: { scenery: Scenery; city: CityData } | null = null;
+let localCache:{info:LocalCacheInfo;city:CityData;token:number;pending:Partial<Record<SidecarKind,Promise<void>>>}|null=null;
+async function ensureLocalSidecar(kind:SidecarKind){
+ const c=localCache;if(!c||c.city!==lastCity||c.token!==simToken||!c.info[kind]||(kind==='people'?lastPeople:lastScenery))return;
+ const request=c.pending[kind]??=(async()=>{
+   try{const r=await fetch(cacheUrl(c.info,kind),{cache:'no-store'});if(!r.ok)throw new Error(r.statusText);
+    const value=await decodeLocalSidecar(new Uint8Array(await r.arrayBuffer()),kind,c.info);
+    if(localCache!==c||c.city!==lastCity||c.token!==simToken)return;
+    if(kind==='people')lastPeople={people:value as SimPeople,city:c.city};
+    else lastScenery={scenery:value as Scenery,city:c.city};
+   }catch(e){console.warn('[atlas] local sidecar',kind,e);delete c.pending[kind];}
+ })();
+ await request;
+}
 let history: HistoryKeys | null = null;
 /** bumped by every sim load and clear: an older load that finishes late must not apply its rules */
 let simToken = 0;
@@ -159,7 +173,7 @@ self.onmessage = async (e: MessageEvent) => {
       delete built.schem;
       // from here on this is the open city: had it failed above, the page would still show the one before
       lastHeight = { h: city.seaLevel ? city.height.map((v) => v - city.seaLevel) : city.height, size: city.terrainSize };
-      lastCity = city; history = null; lastSim = null; lastPeople = null; lastScenery = null;
+      lastCity = city; history = null; lastSim = null; lastPeople = null; lastScenery = null;localCache=null;
       progress('Rendering', 96);
       const df = built.districtField;
       drawnWays = new Map([...oneway.dir].filter(([id]) => oneway.source.get(id) !== 'prior'));
@@ -180,6 +194,7 @@ self.onmessage = async (e: MessageEvent) => {
         ? router.routeVia(msg.points, msg.mode, { avoidTolls: !!msg.avoidTolls, avoidHighways: !!msg.avoidHighways, segs: msg.segs, labels: msg.labels })
         : router.route(msg.from, msg.to, msg.mode, { avoidTolls: !!msg.avoidTolls, avoidHighways: !!msg.avoidHighways, fromSeg: msg.fromSeg, toSeg: msg.toSeg, depart: msg.depart });
       if (physical) for (const r of routes) for (const l of r.legs) if (l.kind === 'ride' && l.line && l.hopIndices) l.physicalPieces = physical.ridePieces(l.line.id, l.hopIndices);
+      await ensureLocalSidecar('people');
       const lp = lastPeople && lastPeople.city === lastCity ? lastPeople : null;
       if (lp?.people.locals) {
         lp.hops ??= new Map(lp.city.segs.filter((s) => s.path).map((s) => [s.sn + ',' + s.en, s.id]));
@@ -227,7 +242,7 @@ self.onmessage = async (e: MessageEvent) => {
       // parsing can await (gzip): remember what this load was for, so a stale one never applies its rules
       const token = ++simToken, forRouter = router, forCity = lastCity;
       const vc = vellumCtx;
-      lastSim = null; lastPeople = null; lastScenery = null;
+      lastSim = null; lastPeople = null; lastScenery = null;localCache=null;
       const step = (step: string) => self.postMessage({ type: 'simProgress', id: msg.id, step });
       const vellum = vc ? (saved: Parameters<typeof vc.routingCopy>[2]) => vc.routingCopy(forCity, vc.cat, saved) : undefined;
       // a .skysave (what the app reads from a save, already matched to this export) or the game's own .crp
@@ -236,7 +251,9 @@ self.onmessage = async (e: MessageEvent) => {
         : await loadSim(msg.buffer, forCity, step, vellum);
       // a matched save's traffic rules drive routing from now on (directions, reach, closures, transit times)
       if (result.ok) {
-        const current = router && router === forRouter && lastCity === forCity && token === simToken;
+        let current = router && router === forRouter && lastCity === forCity && token === simToken;
+        const info=msg.localCache as LocalCacheInfo|undefined;
+        if(current&&info&&info.savedAt===result.save.savedAt){const fingerprint=await mapFingerprint(forCity);current=router&&router===forRouter&&lastCity===forCity&&token===simToken;if(current&&info.fingerprint===fingerprint)localCache={info,city:forCity,token,pending:{}};}
         // .vellummap: the router moves onto the save's real prefabs (lanes, one-ways) before its rules apply
         if (current && vc && result.routing) { routeOn(result.routing, vc.stopNames, vc.closable); vc.savedRouter = true; }
         delete result.routing;
@@ -252,8 +269,10 @@ self.onmessage = async (e: MessageEvent) => {
         // the arrows on the map were worked out from an export, which has no directions: those the save has otherwise are drawn anew
         if (current && result.rules) result.ways = [...result.rules.oneway].filter(([id, way]) => drawnWays.get(id) !== way);
         delete result.rules; delete result.prefabs; delete result.people; delete result.scenery;
-        result.commute = !!current && !!lastPeople;
+        result.commute = !!current && (!!lastPeople||!!localCache?.info.people);
         if (current && lastPeople?.people.movers?.citizen.length) result.follow = { shown: lastPeople.people.movers.citizen.length, moving: lastPeople.people.moving };
+        if(current&&localCache?.info.follow)result.follow=localCache.info.follow;
+        if(current&&localCache?.info.hauls)result.hauls=localCache.info.hauls;
         const hauls = current && lastPeople?.people.hauls;
         if (hauls) result.hauls = { freight: hauls.freight.counts, service: hauls.service.counts };
       }
@@ -278,32 +297,37 @@ self.onmessage = async (e: MessageEvent) => {
       self.postMessage({ type: 'share', id: msg.id, buffer: bytes.buffer }, { transfer: [bytes.buffer as ArrayBuffer] });
     } else if (msg.type === 'commute') {
       // one matched building's commute view (sim/people.ts commuteOf); null: no save loaded for this map, or a bad id
+      await ensureLocalSidecar('people');
       const lp = lastPeople && lastPeople.city === lastCity ? lastPeople : null, trips = lastCity?.extras?.now?.trips;
       if (lp && !lp.centres) lp.centres = buildingCentres(lp.city);
       self.postMessage({ type: 'commute', id: msg.id, result: trips ? commuteOfNow(trips, buildingCentres(lastCity!), msg.building, msg.kind) : lp ? commuteOf(lp.people, lp.centres!, msg.building, msg.kind) : null });
     } else if (msg.type === 'riders') {
       // who is on one line now (sim/riders.ts); null as for 'commute', or when the save's vehicles weren't read
+      await ensureLocalSidecar('people');
       const lp = lastPeople && lastPeople.city === lastCity ? lastPeople : null;
       if (lp && !lp.centres) lp.centres = buildingCentres(lp.city);
       self.postMessage({ type: 'riders', id: msg.id, result: lp?.people.riders ? lineRidersOf(lp.people.riders, msg.line, lp.centres!, stopNames, lp.city.nodes) : null });
     } else if (msg.type === 'follow') {
       // one citizen on the move, linked to a building or anyone (sim/follow.ts); null: nobody, or no save as for 'commute'
+      await ensureLocalSidecar('people');
       const lp = lastPeople && lastPeople.city === lastCity ? lastPeople : null, m = lp?.people.movers;
       if (lp && m) { lp.centres ??= buildingCentres(lp.city); lp.follow ??= followMap(lp.city); }
       self.postMessage({ type: 'follow', id: msg.id, result: lp && m ? followOf(m, pickMover(m, msg.building, msg.not), lp.follow!, lp.centres!, stopNames) : null });
     } else if (msg.type === 'flow') {
       // the way ahead of everyone on the move, without who they are (sim/follow.ts), or of freight or service vehicles
       // (sim/hauls.ts); null as for 'commute'
+      await ensureLocalSidecar('people');
       const lp = lastPeople && lastPeople.city === lastCity ? lastPeople : null, m = lp?.people.movers, h = lp?.people.hauls?.[msg.of as 'freight' | 'service'];
       if (lp) { lp.centres ??= buildingCentres(lp.city); lp.follow ??= followMap(lp.city); }
       const f = lp && h ? haulFlow(h, lp.follow!, lp.centres!) : lp && m && msg.of === 'people' ? flowOf(m, lp.follow!, lp.centres!) : null;
       self.postMessage({ type: 'flow', id: msg.id, result: f }, { transfer: f ? [f.at, f.start, f.way, f.from, f.kind, f.pace, f.pts].map((x) => x.buffer as ArrayBuffer) : [] });
     } else if (msg.type === 'scenery') {
       // the street view's scene with the map's ground (null as for 'commute'); a copy, so it can be opened again
+      await ensureLocalSidecar('scenery');
       const ls = lastScenery && lastScenery.city === lastCity ? lastScenery : null;
       self.postMessage({ type: 'scenery', id: msg.id, result: ls && { ...ls.scenery, names: new Map(ls.city.segs.flatMap((s) => s.customName ? [[s.id, s.customName] as const] : [])), height: ls.city.height, water: ls.city.water, terrainSize: ls.city.terrainSize } });
     } else if (msg.type === 'simClear') {
-      simToken++; lastSim = null; lastPeople = null; lastScenery = null;
+      simToken++; lastSim = null; lastPeople = null; lastScenery = null;localCache=null;
       router?.clearRules(); router?.clearTraffic(); router?.clearControls();
       // a Cities: Skylines II map brings its own traffic: how long cars took, not a density to work it out from
       const roads = lastCity?.extras?.now?.roads;
